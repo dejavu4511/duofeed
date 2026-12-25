@@ -1,0 +1,514 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArticleReaderPane } from './components/ArticleReaderPane';
+import { DuoPreviewBar } from './components/DuoPreviewBar';
+import { FeedListPane } from './components/FeedListPane';
+import { FeedManagerDialog } from './components/FeedManagerDialog';
+import { SettingsDialog } from './components/SettingsDialog';
+import { type ActiveSelection, SidebarContent } from './components/SidebarContent';
+import { STARTER_FEEDS } from './core/defaultFeeds';
+import { fetchFeedsBatch } from './core/feedClient';
+import {
+  DEFAULT_READER_SETTINGS,
+  loadStoredFeeds,
+  STORAGE_KEYS,
+  storage,
+} from './core/storage';
+import type {
+  Article,
+  DuoSimulationMode,
+  FeedSource,
+  ReaderSettings,
+  SmartFilter,
+} from './core/types';
+import { useDuoPosture } from './hooks/useDuoPosture';
+import { useTheme } from './hooks/useTheme';
+
+export function App() {
+  const { theme, setTheme, systemDark } = useTheme();
+
+  const [feeds, setFeeds] = useState<FeedSource[]>(() => loadStoredFeeds(STARTER_FEEDS));
+  const [articles, setArticles] = useState<Article[]>(() =>
+    storage.get<Article[]>(STORAGE_KEYS.CACHED_ARTICLES, []),
+  );
+  const [readIds, setReadIds] = useState<Set<string>>(
+    () => new Set(storage.get<string[]>(STORAGE_KEYS.READ_IDS, [])),
+  );
+  const [savedIds, setSavedIds] = useState<Set<string>>(
+    () => new Set(storage.get<string[]>(STORAGE_KEYS.SAVED_IDS, [])),
+  );
+  const [readerSettings, setReaderSettings] = useState<ReaderSettings>(() =>
+    storage.get<ReaderSettings>(STORAGE_KEYS.READER_SETTINGS, DEFAULT_READER_SETTINGS),
+  );
+
+  const [selection, setSelection] = useState<ActiveSelection>({ kind: 'all' });
+  const [smartFilter, setSmartFilter] = useState<SmartFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
+  const [compactView, setCompactView] = useState<'list' | 'reader'>('list');
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorCount, setErrorCount] = useState(0);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+
+  const [isAddFeedOpen, setIsAddFeedOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isPreviewBarOpen, setIsPreviewBarOpen] = useState(false);
+  const [simulationMode, setSimulationMode] = useState<DuoSimulationMode>('auto');
+
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const duoEnv = useDuoPosture(simulationMode);
+
+  // Persist user data via swappable storage adapter
+  useEffect(() => {
+    storage.set(STORAGE_KEYS.FEEDS, feeds);
+  }, [feeds]);
+
+  useEffect(() => {
+    storage.set(STORAGE_KEYS.READ_IDS, Array.from(readIds));
+  }, [readIds]);
+
+  useEffect(() => {
+    storage.set(STORAGE_KEYS.SAVED_IDS, Array.from(savedIds));
+  }, [savedIds]);
+
+  useEffect(() => {
+    storage.set(STORAGE_KEYS.READER_SETTINGS, readerSettings);
+  }, [readerSettings]);
+
+  const loadAllFeeds = useCallback(
+    async (targetFeeds: FeedSource[], fresh = false) => {
+      setIsLoading(true);
+      try {
+        const result = await fetchFeedsBatch(targetFeeds, fresh);
+        setArticles(result.articles);
+        setErrorCount(result.errors.length);
+        setLastUpdatedAt(new Date().toISOString());
+        // Cache latest 120 articles for fast offline startup
+        storage.set(STORAGE_KEYS.CACHED_ARTICLES, result.articles.slice(0, 120));
+
+        if (Object.keys(result.updatedFavicons).length > 0) {
+          setFeeds((prev) =>
+            prev.map((f) =>
+              result.updatedFavicons[f.id]
+                ? { ...f, favicon: result.updatedFavicons[f.id] }
+                : f,
+            ),
+          );
+        }
+      } catch {
+        setErrorCount(targetFeeds.length);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
+  // Initial feed load & reload when subscription list changes
+  const feedUrlSignature = useMemo(
+    () => feeds.map((f) => f.feedUrl).join('|'),
+    [feeds],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const result = await fetchFeedsBatch(feeds, false);
+        if (cancelled) return;
+        setArticles(result.articles);
+        setErrorCount(result.errors.length);
+        setLastUpdatedAt(new Date().toISOString());
+        storage.set(STORAGE_KEYS.CACHED_ARTICLES, result.articles.slice(0, 120));
+
+        if (Object.keys(result.updatedFavicons).length > 0) {
+          setFeeds((prev) =>
+            prev.map((f) =>
+              result.updatedFavicons[f.id]
+                ? { ...f, favicon: result.updatedFavicons[f.id] }
+                : f,
+            ),
+          );
+        }
+      } catch {
+        if (!cancelled) setErrorCount(feeds.length);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedUrlSignature]);
+
+  // Drawer backdrop click-outside handling
+  useEffect(() => {
+    const dialog = drawerRef.current;
+    if (!dialog) return;
+    const onPointerClick = (e: MouseEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      if (e.clientX > rect.right || e.clientX < rect.left) {
+        dialog.close();
+      }
+    };
+    dialog.addEventListener('click', onPointerClick);
+    return () => dialog.removeEventListener('click', onPointerClick);
+  }, []);
+
+  const openDrawer = () => {
+    const dialog = drawerRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  };
+
+  const closeDrawer = () => {
+    const dialog = drawerRef.current;
+    if (dialog && dialog.open) dialog.close();
+  };
+
+  // Unread counters
+  const { totalUnread, savedCount, unreadByFeed, unreadByFolder } = useMemo(() => {
+    let unread = 0;
+    let saved = 0;
+    const byFeed: Record<string, number> = {};
+    const byFolder: Record<string, number> = {};
+
+    for (const art of articles) {
+      if (savedIds.has(art.id)) saved += 1;
+      if (!readIds.has(art.id)) {
+        unread += 1;
+        byFeed[art.feedId] = (byFeed[art.feedId] || 0) + 1;
+        byFolder[art.folder] = (byFolder[art.folder] || 0) + 1;
+      }
+    }
+    return {
+      totalUnread: unread,
+      savedCount: saved,
+      unreadByFeed: byFeed,
+      unreadByFolder: byFolder,
+    };
+  }, [articles, readIds, savedIds]);
+
+  // Filtered articles for the active sidebar selection + filter tab + search
+  const filteredArticles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return articles.filter((art) => {
+      if (selection.kind === 'unread' && readIds.has(art.id)) return false;
+      if (selection.kind === 'saved' && !savedIds.has(art.id)) return false;
+      if (selection.kind === 'folder' && art.folder !== selection.folder) return false;
+      if (selection.kind === 'feed' && art.feedId !== selection.feedId) return false;
+
+      if (smartFilter === 'unread' && readIds.has(art.id)) return false;
+      if (smartFilter === 'saved' && !savedIds.has(art.id)) return false;
+
+      if (q) {
+        const hay = `${art.title} ${art.summary} ${art.feedTitle} ${art.author}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [articles, selection, smartFilter, searchQuery, readIds, savedIds]);
+
+  const activeArticle = useMemo(() => {
+    if (selectedArticleId) {
+      const found =
+        filteredArticles.find((a) => a.id === selectedArticleId) ||
+        articles.find((a) => a.id === selectedArticleId);
+      if (found) return found;
+    }
+    if (duoEnv.mode !== 'compact' && filteredArticles.length > 0) {
+      return filteredArticles[0];
+    }
+    return null;
+  }, [articles, duoEnv.mode, filteredArticles, selectedArticleId]);
+
+  const activeIndex = useMemo(
+    () =>
+      activeArticle
+        ? filteredArticles.findIndex((a) => a.id === activeArticle.id)
+        : -1,
+    [activeArticle, filteredArticles],
+  );
+
+  const handleSelectArticle = useCallback(
+    (article: Article) => {
+      setSelectedArticleId(article.id);
+      setReadIds((prev) => {
+        if (prev.has(article.id)) return prev;
+        const next = new Set(prev);
+        next.add(article.id);
+        return next;
+      });
+      if (duoEnv.mode === 'compact') {
+        setCompactView('reader');
+      }
+    },
+    [duoEnv.mode],
+  );
+
+  const handleToggleRead = useCallback((articleId: string) => {
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(articleId)) next.delete(articleId);
+      else next.add(articleId);
+      return next;
+    });
+  }, []);
+
+  const handleToggleSave = useCallback((articleId: string) => {
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(articleId)) next.delete(articleId);
+      else next.add(articleId);
+      return next;
+    });
+  }, []);
+
+  const handleMarkAllRead = useCallback(() => {
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      for (const art of filteredArticles) next.add(art.id);
+      return next;
+    });
+  }, [filteredArticles]);
+
+  const handleSelectSidebar = useCallback((next: ActiveSelection) => {
+    setSelection(next);
+    if (next.kind === 'unread') setSmartFilter('unread');
+    else if (next.kind === 'saved') setSmartFilter('saved');
+    else setSmartFilter('all');
+    setCompactView('list');
+  }, []);
+
+  const handleAddFeeds = useCallback((newFeeds: FeedSource[]) => {
+    setFeeds((prev) => {
+      const existing = new Set(prev.map((f) => f.feedUrl.toLowerCase()));
+      const additions = newFeeds.filter((f) => !existing.has(f.feedUrl.toLowerCase()));
+      return [...prev, ...additions];
+    });
+  }, []);
+
+  const handleRemoveFeed = useCallback(
+    (feedId: string) => {
+      setFeeds((prev) => prev.filter((f) => f.id !== feedId));
+      setArticles((prev) => prev.filter((a) => a.feedId !== feedId));
+      if (selection.kind === 'feed' && selection.feedId === feedId) {
+        setSelection({ kind: 'all' });
+      }
+    },
+    [selection],
+  );
+
+  // Feedly-style keyboard shortcuts (j/k next/prev, s save, v open original, r refresh)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (isAddFeedOpen || isSettingsOpen) return;
+
+      if (e.key === 'j' && filteredArticles.length > 0) {
+        const nextIdx = Math.min(filteredArticles.length - 1, activeIndex + 1);
+        handleSelectArticle(filteredArticles[nextIdx]);
+      } else if (e.key === 'k' && filteredArticles.length > 0) {
+        const prevIdx = Math.max(0, activeIndex - 1);
+        handleSelectArticle(filteredArticles[prevIdx]);
+      } else if (e.key === 's' && activeArticle) {
+        handleToggleSave(activeArticle.id);
+      } else if (e.key === 'v' && activeArticle) {
+        window.open(activeArticle.link, '_blank', 'noopener,noreferrer');
+      } else if (e.key === 'r' && !e.metaKey && !e.ctrlKey) {
+        void loadAllFeeds(feeds, true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    activeArticle,
+    activeIndex,
+    feeds,
+    filteredArticles,
+    handleSelectArticle,
+    handleToggleSave,
+    isAddFeedOpen,
+    isSettingsOpen,
+    loadAllFeeds,
+  ]);
+
+  const currentHeading = useMemo(() => {
+    switch (selection.kind) {
+      case 'all':
+        return 'ข่าวทั้งหมด';
+      case 'unread':
+        return 'ยังไม่ได้อ่าน';
+      case 'saved':
+        return 'บันทึกไว้อ่านทีหลัง';
+      case 'folder':
+        return selection.folder;
+      case 'feed':
+        return feeds.find((f) => f.id === selection.feedId)?.title || 'ฟีดข่าว';
+    }
+  }, [feeds, selection]);
+
+  const showFeedList = duoEnv.mode !== 'compact' || compactView === 'list';
+  const showReader = duoEnv.mode !== 'compact' || compactView === 'reader';
+  const hasVisibleHinge = duoEnv.horizontalSegments >= 2;
+  const isSimulated = simulationMode !== 'auto';
+
+  return (
+    <div className="app-stage" data-sim-active={isSimulated}>
+      {isPreviewBarOpen && (
+        <DuoPreviewBar
+          mode={simulationMode}
+          onChangeMode={setSimulationMode}
+          onClose={() => setIsPreviewBarOpen(false)}
+        />
+      )}
+
+      <div className="device-frame" data-sim={simulationMode}>
+        <div
+          className="duofeed-shell"
+          data-layout={duoEnv.mode}
+          data-hinge={hasVisibleHinge}
+          data-sim={simulationMode}
+        >
+          {duoEnv.mode === 'desktop' && (
+            <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
+              <SidebarContent
+                feeds={feeds}
+                selection={selection}
+                onSelect={handleSelectSidebar}
+                totalUnread={totalUnread}
+                savedCount={savedCount}
+                unreadByFeed={unreadByFeed}
+                unreadByFolder={unreadByFolder}
+                onOpenAddFeed={() => setIsAddFeedOpen(true)}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onRemoveFeed={handleRemoveFeed}
+              />
+            </aside>
+          )}
+
+          {showFeedList && (
+            <FeedListPane
+              heading={currentHeading}
+              articles={filteredArticles}
+              selectedArticleId={activeArticle?.id ?? null}
+              readIds={readIds}
+              savedIds={savedIds}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              smartFilter={smartFilter}
+              onSmartFilterChange={setSmartFilter}
+              density={readerSettings.density}
+              onToggleDensity={() =>
+                setReaderSettings((prev) => ({
+                  ...prev,
+                  density: prev.density === 'magazine' ? 'compact' : 'magazine',
+                }))
+              }
+              isLoading={isLoading}
+              errorCount={errorCount}
+              lastUpdatedAt={lastUpdatedAt}
+              duoEnv={duoEnv}
+              showMenuButton={duoEnv.mode !== 'desktop'}
+              showPreviewToggle={true}
+              isPreviewBarOpen={isPreviewBarOpen}
+              onOpenDrawer={openDrawer}
+              onTogglePreviewBar={() => setIsPreviewBarOpen((v) => !v)}
+              onRefresh={() => void loadAllFeeds(feeds, true)}
+              onMarkAllRead={handleMarkAllRead}
+              onSelectArticle={handleSelectArticle}
+            />
+          )}
+
+          {duoEnv.mode === 'dual-pane' && (
+            <div className="duo-hinge-gutter" aria-hidden="true">
+              {hasVisibleHinge && <span className="duo-hinge-pill">HINGE</span>}
+            </div>
+          )}
+
+          {showReader && (
+            <ArticleReaderPane
+              article={activeArticle}
+              isRead={activeArticle ? readIds.has(activeArticle.id) : false}
+              isSaved={activeArticle ? savedIds.has(activeArticle.id) : false}
+              isCompact={duoEnv.mode === 'compact'}
+              hasPrev={activeIndex > 0}
+              hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
+              settings={readerSettings}
+              onBack={() => setCompactView('list')}
+              onPrev={() => {
+                if (activeIndex > 0) handleSelectArticle(filteredArticles[activeIndex - 1]);
+              }}
+              onNext={() => {
+                if (activeIndex >= 0 && activeIndex < filteredArticles.length - 1) {
+                  handleSelectArticle(filteredArticles[activeIndex + 1]);
+                }
+              }}
+              onToggleRead={() => {
+                if (activeArticle) handleToggleRead(activeArticle.id);
+              }}
+              onToggleSave={() => {
+                if (activeArticle) handleToggleSave(activeArticle.id);
+              }}
+              onUpdateSettings={(patch) =>
+                setReaderSettings((prev) => ({ ...prev, ...patch }))
+              }
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Native <dialog> Navigation Drawer for iPhone Duo & Mobile */}
+      {duoEnv.mode !== 'desktop' && (
+        <dialog
+          ref={drawerRef}
+          id="drawer-sidebar"
+          className="drawer-dialog"
+          aria-label="เมนูฟีดและหมวดหมู่ข่าว"
+        >
+          <SidebarContent
+            feeds={feeds}
+            selection={selection}
+            onSelect={handleSelectSidebar}
+            totalUnread={totalUnread}
+            savedCount={savedCount}
+            unreadByFeed={unreadByFeed}
+            unreadByFolder={unreadByFolder}
+            onOpenAddFeed={() => setIsAddFeedOpen(true)}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onRemoveFeed={handleRemoveFeed}
+            onCloseDrawer={closeDrawer}
+          />
+        </dialog>
+      )}
+
+      <FeedManagerDialog
+        open={isAddFeedOpen}
+        feeds={feeds}
+        onClose={() => setIsAddFeedOpen(false)}
+        onAddFeeds={handleAddFeeds}
+      />
+
+      <SettingsDialog
+        open={isSettingsOpen}
+        theme={theme}
+        systemDark={systemDark}
+        readerSettings={readerSettings}
+        onChangeTheme={setTheme}
+        onUpdateReaderSettings={(patch) =>
+          setReaderSettings((prev) => ({ ...prev, ...patch }))
+        }
+        onClose={() => setIsSettingsOpen(false)}
+      />
+    </div>
+  );
+}
+
+export default App;

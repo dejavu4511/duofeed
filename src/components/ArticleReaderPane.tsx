@@ -1,0 +1,298 @@
+import { useEffect, useRef } from 'react';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  CircleCheck,
+  ExternalLink,
+  Minus,
+  Plus,
+  Type,
+} from 'lucide-react';
+import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
+import type { Article, ReaderSettings } from '../core/types';
+import { safeRenderArticleHtml } from '../utils/sanitize';
+
+interface ArticleReaderPaneProps {
+  article: Article | null;
+  isRead: boolean;
+  isSaved: boolean;
+  isCompact: boolean;
+  hasPrev: boolean;
+  hasNext: boolean;
+  settings: ReaderSettings;
+  onBack: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+  onToggleRead: () => void;
+  onToggleSave: () => void;
+  onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
+}
+
+export function ArticleReaderPane({
+  article,
+  isRead,
+  isSaved,
+  isCompact,
+  hasPrev,
+  hasNext,
+  settings,
+  onBack,
+  onPrev,
+  onNext,
+  onToggleRead,
+  onToggleSave,
+  onUpdateSettings,
+}: ArticleReaderPaneProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = contentRef.current;
+    if (!container || !article) return;
+
+    let cancelled = false;
+    void safeRenderArticleHtml(container, article.contentHtml, article.link).then(() => {
+      if (!cancelled) {
+        scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [article]);
+
+  if (!article) {
+    return (
+      <main className="reader-pane" data-paper={settings.paper} aria-label="หน้าอ่านข่าว">
+        <div className="reader-empty">
+          <BookOpen size={36} strokeWidth={1.6} aria-hidden="true" />
+          <h2 style={{ fontSize: '1.1rem', color: 'var(--text-primary)' }}>
+            เลือกข่าวจากฝั่งซ้ายเพื่อเริ่มอ่าน
+          </h2>
+          <p style={{ maxWidth: 340, margin: 0, fontSize: '0.88rem' }}>
+            บน iPhone Duo เมื่อกางจอ 7.6 นิ้ว แอปจะแบ่งฝั่งรายการข่าวและหน้าอ่านข่าวออกจากกันโดยเว้นแนวรอยพับอัตโนมัติ
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  const readMins = estimateReadingMinutes(article.contentHtml);
+  // Avoid duplicating hero image if the article HTML already renders the exact same image URL
+  const showHero =
+    Boolean(article.imageUrl) && !article.contentHtml.includes(article.imageUrl || '');
+
+  return (
+    <main className="reader-pane" data-paper={settings.paper} aria-label="หน้าอ่านข่าว">
+      <header className="reader-toolbar">
+        <div className="reader-toolbar-group">
+          {isCompact && (
+            <button
+              type="button"
+              className="back-btn"
+              id="btn-reader-back"
+              onClick={onBack}
+            >
+              <ArrowLeft size={17} aria-hidden="true" />
+              รายการข่าว
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="บทความก่อนหน้า (ปุ่ม K)"
+            title="บทความก่อนหน้า (K)"
+            disabled={!hasPrev}
+            onClick={onPrev}
+            style={{ opacity: hasPrev ? 1 : 0.35 }}
+          >
+            <ChevronUp size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="บทความถัดไป (ปุ่ม J)"
+            title="บทความถัดไป (J)"
+            disabled={!hasNext}
+            onClick={onNext}
+            style={{ opacity: hasNext ? 1 : 0.35 }}
+          >
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="reader-toolbar-group">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="ลดขนาดตัวอักษร"
+            title="ลดขนาดตัวอักษร"
+            onClick={() =>
+              onUpdateSettings({ fontSize: Math.max(14, settings.fontSize - 1) })
+            }
+          >
+            <Minus size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="เพิ่มขนาดตัวอักษร"
+            title="เพิ่มขนาดตัวอักษร"
+            onClick={() =>
+              onUpdateSettings({ fontSize: Math.min(23, settings.fontSize + 1) })
+            }
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={
+              settings.fontFamily === 'sans'
+                ? 'เปลี่ยนเป็นฟอนต์มีหัว (Serif)'
+                : 'เปลี่ยนเป็นฟอนต์ไม่มีหัว (Sans)'
+            }
+            aria-pressed={settings.fontFamily === 'serif'}
+            title="สลับฟอนต์ Sans / Serif"
+            onClick={() =>
+              onUpdateSettings({
+                fontFamily: settings.fontFamily === 'sans' ? 'serif' : 'sans',
+              })
+            }
+          >
+            <Type size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="secondary-btn"
+            style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+            aria-pressed={settings.paper === 'sepia'}
+            onClick={() =>
+              onUpdateSettings({
+                paper: settings.paper === 'sepia' ? 'default' : 'sepia',
+              })
+            }
+          >
+            {settings.paper === 'sepia' ? 'กระดาษซีเปีย' : 'กระดาษปกติ'}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'ทำเครื่องหมายว่าอ่านแล้ว'}
+            aria-pressed={isRead}
+            title={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'อ่านแล้ว'}
+            onClick={onToggleRead}
+          >
+            {isRead ? (
+              <CircleCheck size={18} aria-hidden="true" />
+            ) : (
+              <Circle size={18} aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={isSaved ? 'นำออกจากรายการบันทึกไว้' : 'บันทึกไว้อ่านทีหลัง'}
+            aria-pressed={isSaved}
+            title={isSaved ? 'บันทึกไว้แล้ว' : 'บันทึกไว้อ่านทีหลัง (S)'}
+            onClick={onToggleSave}
+          >
+            <Bookmark
+              size={18}
+              style={
+                isSaved
+                  ? { color: 'var(--bookmark-gold)', fill: 'currentColor' }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
+          </button>
+
+          <a
+            href={article.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="icon-btn"
+            aria-label="เปิดบทความต้นฉบับในแท็บใหม่"
+            title="เปิดบทความต้นฉบับ (V)"
+          >
+            <ExternalLink size={17} aria-hidden="true" />
+          </a>
+        </div>
+      </header>
+
+      <div className="reader-scroll" ref={scrollRef}>
+        <article
+          className="reader-article"
+          data-font={settings.fontFamily}
+          style={{ ['--reader-font-size' as string]: `${settings.fontSize}px` }}
+        >
+          <div className="reader-source-row">
+            <span className="reader-source-pill">
+              {article.feedFavicon && (
+                <img
+                  src={article.feedFavicon}
+                  alt=""
+                  className="nav-favicon"
+                  style={{ width: 16, height: 16 }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              )}
+              {article.feedTitle}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{article.author}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={article.publishedAt}>
+              {formatRelativeTimeThai(article.publishedAt)}
+            </time>
+            <span aria-hidden="true">·</span>
+            <span>ใช้เวลาอ่าน ~{readMins} นาที</span>
+          </div>
+
+          <h2 className="reader-title">{article.title}</h2>
+
+          {showHero && article.imageUrl && (
+            <img
+              src={article.imageUrl}
+              alt=""
+              className="reader-hero"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          )}
+
+          <div ref={contentRef} className="reader-content" />
+
+          <footer className="reader-footer-cta">
+            <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              แหล่งข่าว: {article.feedTitle} ({article.folder})
+            </span>
+            <a
+              href={article.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="secondary-btn"
+              style={{ textDecoration: 'none' }}
+            >
+              อ่านต้นฉบับเต็มบนเว็บไซต์
+              <ExternalLink size={15} aria-hidden="true" />
+            </a>
+          </footer>
+        </article>
+      </div>
+    </main>
+  );
+}

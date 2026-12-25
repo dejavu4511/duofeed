@@ -1,0 +1,19 @@
+{
+  "name": "DuoFeed — อ่านข่าว RSS สำหรับ iPhone Duo",
+  "short_name": "DuoFeed",
+  "description": "อ่านข่าว RSS/Atom สไตล์ Feedly ปรับเลย์เอาต์อัตโนมัติสำหรับจอนอกและจอพับ iPhone Duo",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF9F6",
+  "theme_color": "#15803D",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
