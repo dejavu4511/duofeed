@@ -44,7 +44,7 @@ export function App() {
   const [sessionAutoReadIds, setSessionAutoReadIds] = useState<Set<string>>(() => new Set());
 
   const [isLoading, setIsLoading] = useState(false);
-  const [errorCount, setErrorCount] = useState(0);
+  const [failedFeeds, setFailedFeeds] = useState<Record<string, string>>({});
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
   const [isAddFeedOpen, setIsAddFeedOpen] = useState(false);
@@ -70,16 +70,43 @@ export function App() {
     storage.set(STORAGE_KEYS.READER_SETTINGS, readerSettings);
   }, [readerSettings]);
 
+  const toFailedMap = (errors: Array<{ feedId: string; message: string }>) => {
+    const map: Record<string, string> = {};
+    for (const err of errors) {
+      map[err.feedId] = err.message;
+    }
+    return map;
+  };
+
+  const mergeBatchArticles = (
+    prevArticles: Article[],
+    nextArticles: Article[],
+    targetFeeds: FeedSource[],
+    failedMap: Record<string, string>,
+  ): Article[] => {
+    const activeIds = new Set(targetFeeds.map((f) => f.id));
+    const keptFromFailed = prevArticles.filter(
+      (a) => activeIds.has(a.feedId) && Boolean(failedMap[a.feedId]),
+    );
+    const merged = [...nextArticles, ...keptFromFailed];
+    merged.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+    return merged;
+  };
+
   const loadAllFeeds = useCallback(
     async (targetFeeds: FeedSource[], fresh = false) => {
       setIsLoading(true);
       setSessionAutoReadIds(new Set());
       try {
         const result = await fetchFeedsBatch(targetFeeds, fresh);
-        setArticles(result.articles);
-        setErrorCount(result.errors.length);
+        const failedMap = toFailedMap(result.errors);
+        setFailedFeeds(failedMap);
+        setArticles((prev) => {
+          const merged = mergeBatchArticles(prev, result.articles, targetFeeds, failedMap);
+          storage.set(STORAGE_KEYS.CACHED_ARTICLES, merged.slice(0, 120));
+          return merged;
+        });
         setLastUpdatedAt(new Date().toISOString());
-        storage.set(STORAGE_KEYS.CACHED_ARTICLES, result.articles.slice(0, 120));
 
         if (Object.keys(result.updatedFavicons).length > 0) {
           setFeeds((prev) =>
@@ -91,7 +118,9 @@ export function App() {
           );
         }
       } catch {
-        setErrorCount(targetFeeds.length);
+        const fallback: Record<string, string> = {};
+        for (const f of targetFeeds) fallback[f.id] = 'ไม่สามารถเชื่อมต่อได้';
+        setFailedFeeds(fallback);
       } finally {
         setIsLoading(false);
       }
@@ -111,10 +140,14 @@ export function App() {
       try {
         const result = await fetchFeedsBatch(feeds, false);
         if (cancelled) return;
-        setArticles(result.articles);
-        setErrorCount(result.errors.length);
+        const failedMap = toFailedMap(result.errors);
+        setFailedFeeds(failedMap);
+        setArticles((prev) => {
+          const merged = mergeBatchArticles(prev, result.articles, feeds, failedMap);
+          storage.set(STORAGE_KEYS.CACHED_ARTICLES, merged.slice(0, 120));
+          return merged;
+        });
         setLastUpdatedAt(new Date().toISOString());
-        storage.set(STORAGE_KEYS.CACHED_ARTICLES, result.articles.slice(0, 120));
 
         if (Object.keys(result.updatedFavicons).length > 0) {
           setFeeds((prev) =>
@@ -126,7 +159,11 @@ export function App() {
           );
         }
       } catch {
-        if (!cancelled) setErrorCount(feeds.length);
+        if (!cancelled) {
+          const fallback: Record<string, string> = {};
+          for (const f of feeds) fallback[f.id] = 'ไม่สามารถเชื่อมต่อได้';
+          setFailedFeeds(fallback);
+        }
       }
     };
     void run();
@@ -369,12 +406,29 @@ export function App() {
     (feedId: string) => {
       setFeeds((prev) => prev.filter((f) => f.id !== feedId));
       setArticles((prev) => prev.filter((a) => a.feedId !== feedId));
+      setFailedFeeds((prev) => {
+        if (!(feedId in prev)) return prev;
+        const next = { ...prev };
+        delete next[feedId];
+        return next;
+      });
       if (selection.kind === 'feed' && selection.feedId === feedId) {
-        setSelection({ kind: 'all' });
+        setSelection({ kind: 'unread' });
       }
     },
     [selection],
   );
+
+  const handleRemoveFailedFeeds = useCallback(() => {
+    const failedIds = new Set(Object.keys(failedFeeds));
+    if (failedIds.size === 0) return;
+    setFeeds((prev) => prev.filter((f) => !failedIds.has(f.id)));
+    setArticles((prev) => prev.filter((a) => !failedIds.has(a.feedId)));
+    setFailedFeeds({});
+    if (selection.kind === 'feed' && failedIds.has(selection.feedId)) {
+      setSelection({ kind: 'unread' });
+    }
+  }, [failedFeeds, selection]);
 
   const handleUpdateReaderSettings = useCallback((patch: Partial<ReaderSettings>) => {
     setReaderSettings((prev) => ({ ...prev, ...patch }));
@@ -470,6 +524,14 @@ export function App() {
     'folder' in selection ? selection.folder : 'feedId' in selection ? selection.feedId : ''
   }:${smartFilter}:${readerSettings.layoutMode}`;
 
+  const failedFeedItems = useMemo(
+    () =>
+      feeds
+        .filter((f) => Boolean(failedFeeds[f.id]))
+        .map((f) => ({ id: f.id, title: f.title, message: failedFeeds[f.id] })),
+    [failedFeeds, feeds],
+  );
+
   const desktopSidebar =
     duoEnv.mode === 'desktop' ? (
       <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
@@ -481,9 +543,11 @@ export function App() {
           savedCount={savedCount}
           unreadByFeed={unreadByFeed}
           unreadByFolder={unreadByFolder}
+          failedFeeds={failedFeeds}
           onOpenAddFeed={() => setIsAddFeedOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onRemoveFeed={handleRemoveFeed}
+          onRemoveFailedFeeds={handleRemoveFailedFeeds}
         />
       </aside>
     ) : null;
@@ -522,6 +586,9 @@ export function App() {
             duoEnv={duoEnv}
             menuSide={effectiveMenuSide}
             isLoading={isLoading}
+            failedFeeds={failedFeedItems}
+            onRemoveFeed={handleRemoveFeed}
+            onRemoveFailedFeeds={handleRemoveFailedFeeds}
             onOpenDrawer={openDrawer}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onOpenAddFeed={() => setIsAddFeedOpen(true)}
@@ -566,7 +633,9 @@ export function App() {
               onMarkReadBatch={handleMarkReadBatch}
               scrollResetKey={scrollResetKey}
               isLoading={isLoading}
-              errorCount={errorCount}
+              failedFeeds={failedFeedItems}
+              onRemoveFeed={handleRemoveFeed}
+              onRemoveFailedFeeds={handleRemoveFailedFeeds}
               lastUpdatedAt={lastUpdatedAt}
               duoEnv={duoEnv}
               showMenuButton={duoEnv.mode !== 'desktop'}
@@ -671,9 +740,11 @@ export function App() {
             savedCount={savedCount}
             unreadByFeed={unreadByFeed}
             unreadByFolder={unreadByFolder}
+            failedFeeds={failedFeeds}
             onOpenAddFeed={() => setIsAddFeedOpen(true)}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onRemoveFeed={handleRemoveFeed}
+            onRemoveFailedFeeds={handleRemoveFailedFeeds}
             onCloseDrawer={closeDrawer}
             idPrefix={isNewspaperLayout ? 'drawer-' : ''}
           />

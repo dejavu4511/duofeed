@@ -1,15 +1,17 @@
+import { useState } from 'react';
 import {
+  AlertTriangle,
   Bookmark,
   FolderOpen,
   Inbox,
   Newspaper,
   Plus,
-  Rss,
   Settings,
   Trash2,
   X,
 } from 'lucide-react';
 import type { FeedSource } from '../core/types';
+import { SwipeableFeedRow } from './SwipeableFeedRow';
 
 export type ActiveSelection =
   | { kind: 'all' }
@@ -26,9 +28,11 @@ interface SidebarContentProps {
   savedCount: number;
   unreadByFeed: Record<string, number>;
   unreadByFolder: Record<string, number>;
+  failedFeeds: Record<string, string>;
   onOpenAddFeed: () => void;
   onOpenSettings: () => void;
   onRemoveFeed: (feedId: string) => void;
+  onRemoveFailedFeeds: () => void;
   onCloseDrawer?: () => void;
   idPrefix?: string;
 }
@@ -41,15 +45,20 @@ export function SidebarContent({
   savedCount,
   unreadByFeed,
   unreadByFolder,
+  failedFeeds,
   onOpenAddFeed,
   onOpenSettings,
   onRemoveFeed,
+  onRemoveFailedFeeds,
   onCloseDrawer,
   idPrefix = '',
 }: SidebarContentProps) {
+  const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
   const folders = Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป')));
+  const failedList = feeds.filter((f) => Boolean(failedFeeds[f.id]));
 
   const handleSelect = (next: ActiveSelection) => {
+    setOpenSwipeId(null);
     onSelect(next);
     onCloseDrawer?.();
   };
@@ -100,7 +109,13 @@ export function SidebarContent({
         )}
       </div>
 
-      <nav className="sidebar-scroll" aria-label="หมวดหมู่และฟีดข่าว">
+      <nav
+        className="sidebar-scroll"
+        aria-label="หมวดหมู่และฟีดข่าว"
+        onScroll={() => {
+          if (openSwipeId) setOpenSwipeId(null);
+        }}
+      >
         <div className="nav-section">
           <div className="nav-section-title">มุมมองหลัก</div>
           <button
@@ -142,6 +157,45 @@ export function SidebarContent({
           </button>
         </div>
 
+        {failedList.length > 0 && (
+          <div className="sidebar-failed-card" role="region" aria-label="ฟีดที่เชื่อมต่อไม่ได้">
+            <div className="sidebar-failed-header">
+              <span className="sidebar-failed-title">
+                <AlertTriangle size={14} aria-hidden="true" />
+                เชื่อมต่อไม่ได้ ({failedList.length})
+              </span>
+              {failedList.length > 1 && (
+                <button
+                  type="button"
+                  className="failed-delete-all-btn"
+                  id={`${idPrefix}btn-remove-all-failed`}
+                  onClick={onRemoveFailedFeeds}
+                >
+                  ลบทั้งหมด
+                </button>
+              )}
+            </div>
+            <div className="sidebar-failed-list">
+              {failedList.map((feed) => (
+                <div className="sidebar-failed-item" key={feed.id}>
+                  <span className="sidebar-failed-name" title={failedFeeds[feed.id]}>
+                    {feed.title}
+                  </span>
+                  <button
+                    type="button"
+                    className="failed-delete-one-btn"
+                    aria-label={`ลบฟีด ${feed.title}`}
+                    onClick={() => onRemoveFeed(feed.id)}
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                    ลบ
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {folders.map((folder) => {
           const folderFeeds = feeds.filter((f) => (f.folder || 'ทั่วไป') === folder);
           const folderUnread = unreadByFolder[folder] || 0;
@@ -163,48 +217,23 @@ export function SidebarContent({
                 {folderUnread > 0 && <span className="nav-count">{folderUnread}</span>}
               </button>
 
-              <div style={{ paddingLeft: 10, marginTop: 2 }}>
+              <div className="folder-feeds-list">
                 {folderFeeds.map((feed) => {
                   const isSelected =
                     selection.kind === 'feed' && selection.feedId === feed.id;
                   const count = unreadByFeed[feed.id] || 0;
                   return (
-                    <div className="feed-row-wrap" key={feed.id}>
-                      <button
-                        type="button"
-                        className="nav-item"
-                        aria-current={isSelected ? 'page' : undefined}
-                        onClick={() => handleSelect({ kind: 'feed', feedId: feed.id })}
-                      >
-                        <span className="nav-item-main">
-                          {feed.favicon ? (
-                            <img
-                              src={feed.favicon}
-                              alt=""
-                              className="nav-favicon"
-                              loading="lazy"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          ) : (
-                            <Rss size={15} aria-hidden="true" />
-                          )}
-                          <span className="nav-item-label">{feed.title}</span>
-                        </span>
-                        {count > 0 && <span className="nav-count">{count}</span>}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="feed-remove-btn"
-                        aria-label={`ลบฟีด ${feed.title}`}
-                        title={`ลบฟีด ${feed.title}`}
-                        onClick={() => onRemoveFeed(feed.id)}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    </div>
+                    <SwipeableFeedRow
+                      key={feed.id}
+                      feed={feed}
+                      isSelected={isSelected}
+                      unreadCount={count}
+                      errorMessage={failedFeeds[feed.id]}
+                      isOpen={openSwipeId === feed.id}
+                      onOpenChange={setOpenSwipeId}
+                      onSelect={() => handleSelect({ kind: 'feed', feedId: feed.id })}
+                      onRemove={onRemoveFeed}
+                    />
                   );
                 })}
               </div>

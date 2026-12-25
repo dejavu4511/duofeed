@@ -11,11 +11,21 @@ export async function fetchSingleFeed(
   const query = new URLSearchParams({ url: feedUrl });
   if (fresh) query.set('fresh', '1');
   const response = await fetch(`${API_BASE}/api/feed?${query.toString()}`);
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload?.error || `ดึงฟีดไม่สำเร็จ (HTTP ${response.status})`);
+  const rawText = await response.text();
+  let payload: Record<string, unknown> | null = null;
+  try {
+    payload = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+  } catch {
+    payload = null;
   }
-  return payload as NormalizedFeedResponse;
+  if (!response.ok || !payload) {
+    const serverMsg =
+      typeof payload?.error === 'string' && payload.error.trim()
+        ? payload.error
+        : `ดึงฟีดไม่สำเร็จ (HTTP ${response.status})`;
+    throw new Error(serverMsg);
+  }
+  return payload as unknown as NormalizedFeedResponse;
 }
 
 export interface BatchFeedResult {

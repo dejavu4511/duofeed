@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   Bookmark,
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   Settings,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
@@ -31,6 +33,7 @@ import type {
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
+import type { FailedFeedItem } from './FeedListPane';
 import type { ActiveSelection } from './SidebarContent';
 
 interface NewspaperViewProps {
@@ -55,6 +58,9 @@ interface NewspaperViewProps {
   duoEnv: DuoEnvironment;
   menuSide: 'left' | 'right';
   isLoading: boolean;
+  failedFeeds: FailedFeedItem[];
+  onRemoveFeed: (feedId: string) => void;
+  onRemoveFailedFeeds: () => void;
   onOpenDrawer: () => void;
   onOpenSettings: () => void;
   onOpenAddFeed: () => void;
@@ -96,6 +102,9 @@ export function NewspaperView({
   duoEnv,
   menuSide,
   isLoading,
+  failedFeeds,
+  onRemoveFeed,
+  onRemoveFailedFeeds,
   onOpenDrawer,
   onOpenSettings,
   onOpenAddFeed,
@@ -618,6 +627,43 @@ export function NewspaperView({
           </button>
         </nav>
       </header>
+
+      {failedFeeds.length > 0 && (
+        <div className="failed-feeds-bar failed-feeds-bar-paper" role="region" aria-label="ฟีดที่เชื่อมต่อไม่ได้">
+          <div className="failed-feeds-bar-top">
+            <span className="failed-feeds-bar-title">
+              <AlertTriangle size={14} aria-hidden="true" />
+              {failedFeeds.length} ฟีดเชื่อมต่อไม่ได้
+            </span>
+            {failedFeeds.length > 1 && (
+              <button
+                type="button"
+                className="failed-delete-all-btn"
+                id="btn-paper-remove-all-failed"
+                onClick={onRemoveFailedFeeds}
+              >
+                ลบทั้งหมด ({failedFeeds.length})
+              </button>
+            )}
+          </div>
+          <div className="failed-feeds-chips">
+            {failedFeeds.map((item) => (
+              <div className="failed-feed-chip" key={item.id} title={item.message}>
+                <span className="failed-feed-chip-name">{item.title}</span>
+                <button
+                  type="button"
+                  className="failed-delete-one-btn"
+                  aria-label={`ลบฟีด ${item.title}`}
+                  onClick={() => onRemoveFeed(item.id)}
+                >
+                  <Trash2 size={12} aria-hidden="true" />
+                  ลบ
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Main Broadsheet Body */}
       {isLoading && articles.length === 0 ? (

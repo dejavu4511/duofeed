@@ -317,14 +317,24 @@ button {
   display: block;
 }
 
+.sidebar-pane,
+.drawer-dialog {
+  overflow-x: hidden;
+}
+
 .sidebar-scroll {
   flex: 1;
+  min-height: 0;
+  min-inline-size: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 4px 10px 16px;
 }
 
 .nav-section {
   margin-bottom: 18px;
+  min-inline-size: 0;
+  max-width: 100%;
 }
 
 .nav-section-title {
@@ -341,10 +351,12 @@ button {
 
 .nav-item {
   width: 100%;
+  max-width: 100%;
+  min-inline-size: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
@@ -371,12 +383,14 @@ button {
   gap: 9px;
   min-inline-size: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .nav-item-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-inline-size: 0;
 }
 
 .nav-favicon {
@@ -388,7 +402,13 @@ button {
   background: var(--bg-surface);
 }
 
+.nav-error-icon {
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
 .nav-count {
+  flex-shrink: 0;
   font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
   padding: 1px 7px;
@@ -402,13 +422,90 @@ button {
   color: var(--accent);
 }
 
-.feed-row-wrap {
+.feed-error-pill {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  color: var(--danger);
+  background: light-dark(rgba(185, 28, 28, 0.1), rgba(248, 113, 113, 0.16));
+  white-space: nowrap;
+}
+
+.folder-feeds-list {
+  padding-inline-start: 10px;
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  max-width: 100%;
+}
+
+/* iOS-style Swipe-Left-to-Delete Feed Row (Zero Horizontal Sidebar Scroll) */
+.swipe-row {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.swipe-row-actions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  background: var(--danger);
+  z-index: 0;
+}
+
+.swipe-row[data-full-delete="true"] .swipe-row-actions {
+  inset: 0;
+}
+
+.swipe-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 76px;
+  padding: 0 12px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.swipe-row-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 2px;
+  width: 100%;
+  max-width: 100%;
+  min-inline-size: 0;
+  background: var(--bg-sidebar);
+  touch-action: pan-y;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.swipe-row-content > .nav-item {
+  flex: 1 1 auto;
+  width: auto;
+  min-inline-size: 0;
 }
 
 .feed-remove-btn {
+  flex-shrink: 0;
   opacity: 0;
   width: 28px;
   min-inline-size: 28px;
@@ -422,14 +519,176 @@ button {
   transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
 }
 
-.feed-row-wrap:hover .feed-remove-btn,
-.feed-row-wrap:focus-within .feed-remove-btn {
+.swipe-row:hover .feed-remove-btn,
+.swipe-row:focus-within .feed-remove-btn {
   opacity: 1;
+}
+
+.feed-remove-btn-error {
+  opacity: 1;
+  color: var(--danger);
+  background: light-dark(rgba(185, 28, 28, 0.08), rgba(248, 113, 113, 0.14));
 }
 
 .feed-remove-btn:hover {
   color: var(--danger);
-  background: light-dark(rgba(185, 28, 28, 0.08), rgba(248, 113, 113, 0.12));
+  background: light-dark(rgba(185, 28, 28, 0.14), rgba(248, 113, 113, 0.22));
+}
+
+/* Failed Feeds Quick-Delete Card (Sidebar) & Banner (Feed List / Newspaper) */
+.sidebar-failed-card {
+  margin-bottom: 14px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid light-dark(rgba(185, 28, 28, 0.24), rgba(248, 113, 113, 0.3));
+  background: light-dark(rgba(185, 28, 28, 0.06), rgba(248, 113, 113, 0.1));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-inline-size: 0;
+  max-width: 100%;
+}
+
+.sidebar-failed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.sidebar-failed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--danger);
+  min-inline-size: 0;
+}
+
+.sidebar-failed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+.sidebar-failed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.sidebar-failed-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.failed-feeds-bar {
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid light-dark(rgba(185, 28, 28, 0.24), rgba(248, 113, 113, 0.3));
+  background: light-dark(rgba(185, 28, 28, 0.06), rgba(248, 113, 113, 0.11));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.failed-feeds-bar-paper {
+  margin: 8px clamp(12px, 2.2vw, 24px) 0;
+}
+
+.failed-feeds-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.failed-feeds-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.failed-feeds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.failed-feed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 5px 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid light-dark(rgba(185, 28, 28, 0.2), rgba(248, 113, 113, 0.25));
+  font-size: 0.76rem;
+}
+
+.failed-feed-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.failed-delete-one-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-block-size: 24px;
+  min-inline-size: auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: opacity 140ms ease;
+}
+
+.failed-delete-one-btn:hover {
+  opacity: 0.88;
+}
+
+.failed-delete-all-btn {
+  flex-shrink: 0;
+  min-block-size: 24px;
+  min-inline-size: auto;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--danger);
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.failed-delete-all-btn:hover {
+  background: var(--danger);
+  color: #ffffff;
 }
 
 .sidebar-footer {
