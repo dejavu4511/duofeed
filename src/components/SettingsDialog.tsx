@@ -149,6 +149,31 @@ export function SettingsDialog({
 
         <div className="settings-row">
           <div>
+            <div className="field-label">อ่านอัตโนมัติเมื่อเลื่อนผ่าน (Mark as Read on Scroll)</div>
+            <div className="discover-desc">
+              เก็บสถานะอ่านแล้วทันทีเมื่อสกอลล์ผ่านข่าว ทั้งในแบบ Feedly และหน้าหนังสือพิมพ์
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เปิดปิดการอ่านอัตโนมัติเมื่อเลื่อนผ่าน">
+            <button
+              type="button"
+              aria-pressed={readerSettings.autoMarkReadOnScroll}
+              onClick={() => onUpdateReaderSettings({ autoMarkReadOnScroll: true })}
+            >
+              เปิด
+            </button>
+            <button
+              type="button"
+              aria-pressed={!readerSettings.autoMarkReadOnScroll}
+              onClick={() => onUpdateReaderSettings({ autoMarkReadOnScroll: false })}
+            >
+              ปิด
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
             <div className="field-label">สไตล์ภาพข่าวในฉบับหนังสือพิมพ์</div>
             <div className="discover-desc">
               ภาพพิมพ์ขาวดำ Halftone คลาสสิก หรือภาพสีต้นฉบับ

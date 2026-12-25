@@ -47,6 +47,8 @@ export function App() {
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
   const [paperStoryId, setPaperStoryId] = useState<string | null>(null);
   const [compactView, setCompactView] = useState<'list' | 'reader'>('list');
+  // Keep items auto-marked read during the current scroll session visible in Unread filter to avoid scroll jumps
+  const [sessionAutoReadIds, setSessionAutoReadIds] = useState<Set<string>>(() => new Set());
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
@@ -80,6 +82,7 @@ export function App() {
   const loadAllFeeds = useCallback(
     async (targetFeeds: FeedSource[], fresh = false) => {
       setIsLoading(true);
+      setSessionAutoReadIds(new Set());
       try {
         const result = await fetchFeedsBatch(targetFeeds, fresh);
         setArticles(result.articles);
@@ -196,13 +199,14 @@ export function App() {
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return articles.filter((art) => {
-      if (selection.kind === 'unread' && readIds.has(art.id)) return false;
+      const isHiddenAsRead = readIds.has(art.id) && !sessionAutoReadIds.has(art.id);
+      if (selection.kind === 'unread' && isHiddenAsRead) return false;
       if (selection.kind === 'saved' && !savedIds.has(art.id)) return false;
       if (selection.kind === 'folder' && art.folder !== selection.folder) return false;
       if (selection.kind === 'feed' && art.feedId !== selection.feedId) return false;
 
       if (!isNewspaperLayout) {
-        if (smartFilter === 'unread' && readIds.has(art.id)) return false;
+        if (smartFilter === 'unread' && isHiddenAsRead) return false;
         if (smartFilter === 'saved' && !savedIds.has(art.id)) return false;
 
         if (q) {
@@ -212,7 +216,16 @@ export function App() {
       }
       return true;
     });
-  }, [articles, isNewspaperLayout, selection, smartFilter, searchQuery, readIds, savedIds]);
+  }, [
+    articles,
+    isNewspaperLayout,
+    selection,
+    smartFilter,
+    searchQuery,
+    readIds,
+    savedIds,
+    sessionAutoReadIds,
+  ]);
 
   const activeArticle = useMemo(() => {
     if (selectedArticleId) {
@@ -271,6 +284,26 @@ export function App() {
     });
   }, []);
 
+  const handleMarkReadBatch = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setReadIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setSessionAutoReadIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+  }, []);
+
   const handleToggleRead = useCallback((articleId: string) => {
     setReadIds((prev) => {
       const next = new Set(prev);
@@ -290,6 +323,7 @@ export function App() {
   }, []);
 
   const handleMarkAllRead = useCallback(() => {
+    setSessionAutoReadIds(new Set());
     setReadIds((prev) => {
       const next = new Set(prev);
       for (const art of filteredArticles) next.add(art.id);
@@ -299,6 +333,7 @@ export function App() {
 
   const handleSelectSidebar = useCallback((next: ActiveSelection) => {
     setSelection(next);
+    setSessionAutoReadIds(new Set());
     if (next.kind === 'unread') setSmartFilter('unread');
     else if (next.kind === 'saved') setSmartFilter('saved');
     else setSmartFilter('all');
@@ -406,6 +441,9 @@ export function App() {
   const hasVisibleHinge = duoEnv.horizontalSegments >= 2;
   const isSimulated = simulationMode !== 'auto';
   const effectiveThemeStyle = isNewspaperLayout ? 'newspaper' : readerSettings.themeStyle;
+  const scrollResetKey = `${selection.kind}:${
+    'folder' in selection ? selection.folder : 'feedId' in selection ? selection.feedId : ''
+  }:${smartFilter}:${readerSettings.layoutMode}`;
 
   return (
     <div
@@ -436,6 +474,8 @@ export function App() {
             savedCount={savedCount}
             onToggleSave={handleToggleSave}
             onToggleRead={handleToggleRead}
+            onMarkReadBatch={handleMarkReadBatch}
+            scrollResetKey={scrollResetKey}
             readerSettings={readerSettings}
             onUpdateSettings={handleUpdateReaderSettings}
             duoEnv={duoEnv}
@@ -481,13 +521,24 @@ export function App() {
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 smartFilter={smartFilter}
-                onSmartFilterChange={setSmartFilter}
+                onSmartFilterChange={(next) => {
+                  setSessionAutoReadIds(new Set());
+                  setSmartFilter(next);
+                }}
                 density={readerSettings.density}
                 onToggleDensity={() =>
                   handleUpdateReaderSettings({
                     density: readerSettings.density === 'magazine' ? 'compact' : 'magazine',
                   })
                 }
+                autoMarkReadOnScroll={readerSettings.autoMarkReadOnScroll}
+                onToggleAutoMarkReadOnScroll={() =>
+                  handleUpdateReaderSettings({
+                    autoMarkReadOnScroll: !readerSettings.autoMarkReadOnScroll,
+                  })
+                }
+                onMarkReadBatch={handleMarkReadBatch}
+                scrollResetKey={scrollResetKey}
                 isLoading={isLoading}
                 errorCount={errorCount}
                 lastUpdatedAt={lastUpdatedAt}
@@ -499,6 +550,7 @@ export function App() {
                 onTogglePreviewBar={() => setIsPreviewBarOpen((v) => !v)}
                 onSwitchToNewspaper={() => {
                   setPaperStoryId(null);
+                  setSessionAutoReadIds(new Set());
                   handleUpdateReaderSettings({
                     layoutMode: 'newspaper',
                     themeStyle: 'newspaper',

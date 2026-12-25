@@ -3,10 +3,13 @@ import {
   ArrowLeft,
   Bookmark,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronUp,
   Columns2,
   ExternalLink,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
   LayoutList,
   Menu,
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react';
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, DuoEnvironment, FeedSource, ReaderSettings } from '../core/types';
+import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
 import type { ActiveSelection } from './SidebarContent';
 
@@ -35,6 +39,8 @@ interface NewspaperViewProps {
   savedCount: number;
   onToggleSave: (articleId: string) => void;
   onToggleRead: (articleId: string) => void;
+  onMarkReadBatch: (ids: string[]) => void;
+  scrollResetKey: string;
   readerSettings: ReaderSettings;
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
   duoEnv: DuoEnvironment;
@@ -73,6 +79,8 @@ export function NewspaperView({
   savedCount,
   onToggleSave,
   onToggleRead,
+  onMarkReadBatch,
+  scrollResetKey,
   readerSettings,
   onUpdateSettings,
   duoEnv,
@@ -86,6 +94,8 @@ export function NewspaperView({
 }: NewspaperViewProps) {
   const storyBodyRef = useRef<HTMLDivElement>(null);
   const storyScrollRef = useRef<HTMLDivElement>(null);
+  const leftPageRef = useRef<HTMLElement>(null);
+  const rightPageRef = useRef<HTMLElement>(null);
 
   const folders = useMemo(
     () => Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป'))),
@@ -116,6 +126,23 @@ export function NewspaperView({
     ? articles.findIndex((a) => a.id === selectedArticle.id)
     : -1;
 
+  // Track scroll-past reading on BOTH Left Page and Right Page independently!
+  useScrollMarkRead({
+    containerRef: leftPageRef,
+    enabled: readerSettings.autoMarkReadOnScroll && !(isCompact && Boolean(selectedArticle)),
+    readIds,
+    onMarkRead: onMarkReadBatch,
+    resetKey: `${scrollResetKey}:left`,
+  });
+
+  useScrollMarkRead({
+    containerRef: rightPageRef,
+    enabled: readerSettings.autoMarkReadOnScroll && !isCompact && !selectedArticle,
+    readIds,
+    onMarkRead: onMarkReadBatch,
+    resetKey: `${scrollResetKey}:right`,
+  });
+
   // Partition articles into broadsheet editorial slots
   const leadStory = articles[0] ?? null;
   const subLeadStories = articles.slice(1, 3);
@@ -123,6 +150,29 @@ export function NewspaperView({
   const rightFeatureStory = articles[6] ?? articles[3] ?? null;
   const rightColumnStories = articles.slice(7, 11);
   const briefStories = articles.slice(11, 28);
+
+  const leftPageArticles = useMemo(() => {
+    const list: Article[] = [];
+    if (leadStory) list.push(leadStory);
+    list.push(...subLeadStories);
+    list.push(...(isCompact ? articles.slice(3, 24) : leftExtraStories));
+    return list;
+  }, [articles, isCompact, leadStory, leftExtraStories, subLeadStories]);
+
+  const rightPageArticles = useMemo(() => {
+    const list: Article[] = [];
+    if (rightFeatureStory) list.push(rightFeatureStory);
+    list.push(...rightColumnStories, ...briefStories);
+    return list;
+  }, [briefStories, rightColumnStories, rightFeatureStory]);
+
+  const leftUnreadIds = leftPageArticles
+    .filter((a) => !readIds.has(a.id))
+    .map((a) => a.id);
+  const rightUnreadIds = rightPageArticles
+    .filter((a) => !readIds.has(a.id))
+    .map((a) => a.id);
+  const allUnreadIds = articles.filter((a) => !readIds.has(a.id)).map((a) => a.id);
 
   const renderPrintedStory = (story: Article, compactMode: boolean) => {
     const isSaved = savedIds.has(story.id);
@@ -343,6 +393,33 @@ export function NewspaperView({
             <button
               type="button"
               className="icon-btn"
+              id="btn-toggle-scroll-read"
+              aria-label={
+                readerSettings.autoMarkReadOnScroll
+                  ? 'ปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
+                  : 'เปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
+              }
+              aria-pressed={readerSettings.autoMarkReadOnScroll}
+              title={
+                readerSettings.autoMarkReadOnScroll
+                  ? 'สกอลล์ผ่าน = อ่านแล้ว (เปิดอยู่ — กดเพื่อปิด)'
+                  : 'สกอลล์ผ่าน = อ่านแล้ว (ปิดอยู่ — กดเพื่อเปิด)'
+              }
+              onClick={() =>
+                onUpdateSettings({
+                  autoMarkReadOnScroll: !readerSettings.autoMarkReadOnScroll,
+                })
+              }
+            >
+              {readerSettings.autoMarkReadOnScroll ? (
+                <Eye size={17} aria-hidden="true" />
+              ) : (
+                <EyeOff size={17} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
               id="btn-toggle-photo-style"
               aria-label={
                 readerSettings.photoStyle === 'halftone'
@@ -406,8 +483,11 @@ export function NewspaperView({
               : hasHinge
                 ? 'ฉบับกางสองหน้า · หลบรอยพับ iPhone Duo'
                 : 'ฉบับรายวัน · สองหน้าคู่'}
+            {readerSettings.autoMarkReadOnScroll ? ' · สกอลล์ผ่าน = อ่านแล้ว' : ''}
           </span>
-          <span>{articles.length} เรื่องในฉบับ</span>
+          <span>
+            เหลือยังไม่อ่าน {allUnreadIds.length}/{articles.length}
+          </span>
         </div>
 
         <nav className="paper-sections" aria-label="หน้าและหมวดหมู่หนังสือพิมพ์">
@@ -483,10 +563,15 @@ export function NewspaperView({
         /* Spread Grid: 2 Pages + Fold Crease on Duo Unfolded / Desktop, 1 Page on 5.4" Outer */
         <div className="paper-spread" data-sim={duoEnv.simulation}>
           {/* LEFT PAGE (Page 1 — Lead Front Page) */}
-          <section className="paper-page paper-page-left" aria-label="หน้าซ้าย หนังสือพิมพ์หน้าหนึ่ง">
+          <section
+            className="paper-page paper-page-left"
+            ref={leftPageRef}
+            aria-label="หน้าซ้าย หนังสือพิมพ์หน้าหนึ่ง"
+          >
             {leadStory && (
               <article
                 className="paper-lead-card"
+                data-article-id={leadStory.id}
                 data-selected={selectedArticle?.id === leadStory.id}
                 data-read={readIds.has(leadStory.id)}
               >
@@ -537,6 +622,7 @@ export function NewspaperView({
                   <article
                     key={story.id}
                     className="paper-col-card"
+                    data-article-id={story.id}
                     data-selected={selectedArticle?.id === story.id}
                     data-read={readIds.has(story.id)}
                   >
@@ -573,6 +659,7 @@ export function NewspaperView({
                     key={story.id}
                     type="button"
                     className="paper-brief-row"
+                    data-article-id={story.id}
                     data-selected={selectedArticle?.id === story.id}
                     data-read={readIds.has(story.id)}
                     onClick={() => onSelectArticle(story)}
@@ -589,6 +676,27 @@ export function NewspaperView({
                 ))}
               </div>
             )}
+
+            {/* Editorial Page-End Stamp for Left Page */}
+            <div className="paper-page-stamp">
+              {leftUnreadIds.length > 0 ? (
+                <button
+                  type="button"
+                  className="paper-stamp-btn"
+                  id="btn-stamp-left-page"
+                  onClick={() => onMarkReadBatch(leftUnreadIds)}
+                >
+                  <CheckCheck size={15} aria-hidden="true" />
+                  {isCompact
+                    ? `ประทับตราอ่านจบหน้าหนึ่ง (${leftUnreadIds.length} เรื่อง)`
+                    : `ประทับตราอ่านจบหน้าซ้าย (${leftUnreadIds.length} เรื่อง)`}
+                </button>
+              ) : (
+                <span className="paper-stamp-done">
+                  ✓ อ่านครบทุกเรื่องใน{isCompact ? 'หน้าหนึ่ง' : 'หน้าซ้าย'}แล้ว
+                </span>
+              )}
+            </div>
           </section>
 
           {/* CENTER PAPER FOLD CREASE (Hinge-safe gutter on iPhone Duo & Desktop) */}
@@ -600,7 +708,11 @@ export function NewspaperView({
 
           {/* RIGHT PAGE (Page 2 — Inside Columns OR Printed Story Sheet!) */}
           {!isCompact && (
-            <section className="paper-page paper-page-right" aria-label="หน้าขวา หนังสือพิมพ์หน้าสอง">
+            <section
+              className="paper-page paper-page-right"
+              ref={rightPageRef}
+              aria-label="หน้าขวา หนังสือพิมพ์หน้าสอง"
+            >
               {selectedArticle ? (
                 renderPrintedStory(selectedArticle, false)
               ) : (
@@ -608,6 +720,7 @@ export function NewspaperView({
                   {rightFeatureStory && (
                     <article
                       className="paper-feature-right"
+                      data-article-id={rightFeatureStory.id}
                       data-read={readIds.has(rightFeatureStory.id)}
                     >
                       <button
@@ -619,6 +732,9 @@ export function NewspaperView({
                           <span>หน้าสอง · {rightFeatureStory.folder}</span>
                           <span aria-hidden="true">·</span>
                           <span>{rightFeatureStory.feedTitle}</span>
+                          {readIds.has(rightFeatureStory.id) && (
+                            <span className="paper-read-tick">✓ อ่านแล้ว</span>
+                          )}
                         </div>
                         <h2 className="paper-right-headline">{rightFeatureStory.title}</h2>
                         {rightFeatureStory.imageUrl && (
@@ -647,6 +763,7 @@ export function NewspaperView({
                         <article
                           key={story.id}
                           className="paper-col-card"
+                          data-article-id={story.id}
                           data-read={readIds.has(story.id)}
                         >
                           <button
@@ -674,6 +791,7 @@ export function NewspaperView({
                           key={story.id}
                           type="button"
                           className="paper-brief-row"
+                          data-article-id={story.id}
                           data-read={readIds.has(story.id)}
                           onClick={() => onSelectArticle(story)}
                         >
@@ -690,6 +808,34 @@ export function NewspaperView({
                       ))}
                     </div>
                   )}
+
+                  {/* Editorial Page-End Stamp for Right Page + Full Issue */}
+                  <div className="paper-page-stamp">
+                    {rightUnreadIds.length > 0 ? (
+                      <button
+                        type="button"
+                        className="paper-stamp-btn"
+                        id="btn-stamp-right-page"
+                        onClick={() => onMarkReadBatch(rightUnreadIds)}
+                      >
+                        <CheckCheck size={15} aria-hidden="true" />
+                        ประทับตราอ่านจบหน้าขวา ({rightUnreadIds.length} เรื่อง)
+                      </button>
+                    ) : (
+                      <span className="paper-stamp-done">✓ อ่านครบทุกเรื่องในหน้าขวาแล้ว</span>
+                    )}
+
+                    {allUnreadIds.length > 0 && (
+                      <button
+                        type="button"
+                        className="paper-action-pill"
+                        id="btn-stamp-full-issue"
+                        onClick={() => onMarkReadBatch(allUnreadIds)}
+                      >
+                        อ่านจบทั้งฉบับ ({allUnreadIds.length})
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </section>

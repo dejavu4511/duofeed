@@ -68,6 +68,7 @@ export interface ReaderSettings {
   themeStyle: AppThemeStyle;
   layoutMode: AppLayoutMode;
   photoStyle: PhotoStyle;
+  autoMarkReadOnScroll: boolean;
 }
 
 export type DuoSimulationMode =

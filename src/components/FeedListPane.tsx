@@ -1,7 +1,10 @@
+import { useRef } from 'react';
 import {
   Bookmark,
   CheckCheck,
   Columns2,
+  Eye,
+  EyeOff,
   LayoutList,
   Menu,
   Newspaper,
@@ -12,6 +15,7 @@ import {
 } from 'lucide-react';
 import { formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, DuoEnvironment, FeedDensity, SmartFilter } from '../core/types';
+import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 
 interface FeedListPaneProps {
   heading: string;
@@ -25,6 +29,10 @@ interface FeedListPaneProps {
   onSmartFilterChange: (next: SmartFilter) => void;
   density: FeedDensity;
   onToggleDensity: () => void;
+  autoMarkReadOnScroll: boolean;
+  onToggleAutoMarkReadOnScroll: () => void;
+  onMarkReadBatch: (ids: string[]) => void;
+  scrollResetKey: string;
   isLoading: boolean;
   errorCount: number;
   lastUpdatedAt: string | null;
@@ -52,6 +60,10 @@ export function FeedListPane({
   onSmartFilterChange,
   density,
   onToggleDensity,
+  autoMarkReadOnScroll,
+  onToggleAutoMarkReadOnScroll,
+  onMarkReadBatch,
+  scrollResetKey,
   isLoading,
   errorCount,
   lastUpdatedAt,
@@ -66,6 +78,21 @@ export function FeedListPane({
   onMarkAllRead,
   onSelectArticle,
 }: FeedListPaneProps) {
+  const listScrollRef = useRef<HTMLDivElement>(null);
+
+  useScrollMarkRead({
+    containerRef: listScrollRef,
+    enabled: autoMarkReadOnScroll,
+    readIds,
+    onMarkRead: onMarkReadBatch,
+    resetKey: scrollResetKey,
+  });
+
+  const unreadInList = articles.reduce(
+    (count, art) => (readIds.has(art.id) ? count : count + 1),
+    0,
+  );
+
   const duoBadgeLabel =
     duoEnv.mode === 'compact'
       ? 'จอนอก / คอลัมน์เดียว'
@@ -95,6 +122,29 @@ export function FeedListPane({
           </div>
 
           <div className="toolbar-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              id="btn-toggle-scroll-read"
+              aria-label={
+                autoMarkReadOnScroll
+                  ? 'ปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
+                  : 'เปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
+              }
+              aria-pressed={autoMarkReadOnScroll}
+              title={
+                autoMarkReadOnScroll
+                  ? 'สกอลล์ผ่าน = อ่านแล้ว (เปิดอยู่ — กดเพื่อปิด)'
+                  : 'สกอลล์ผ่าน = อ่านแล้ว (ปิดอยู่ — กดเพื่อเปิด)'
+              }
+              onClick={onToggleAutoMarkReadOnScroll}
+            >
+              {autoMarkReadOnScroll ? (
+                <Eye size={18} aria-hidden="true" />
+              ) : (
+                <EyeOff size={18} aria-hidden="true" />
+              )}
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -201,7 +251,7 @@ export function FeedListPane({
         </div>
       </header>
 
-      {(errorCount > 0 || lastUpdatedAt || duoBadgeLabel) && (
+      {(errorCount > 0 || lastUpdatedAt || duoBadgeLabel || autoMarkReadOnScroll) && (
         <div className="feed-status-banner">
           <span>
             {isLoading
@@ -209,6 +259,12 @@ export function FeedListPane({
               : `${articles.length} บทความ${lastUpdatedAt ? ` · ${formatRelativeTimeThai(lastUpdatedAt)}` : ''}`}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {autoMarkReadOnScroll && (
+              <span className="scroll-read-pill" title="เลื่อนผ่านข่าวเพื่อเก็บสถานะอ่านแล้วอัตโนมัติ">
+                <Eye size={11} aria-hidden="true" />
+                เลื่อนผ่าน = อ่านแล้ว
+              </span>
+            )}
             {duoBadgeLabel && (
               <span className="duo-status-tag" title="โหมดเลย์เอาต์ปัจจุบัน">
                 {duoEnv.mode === 'compact' ? (
@@ -228,7 +284,7 @@ export function FeedListPane({
         </div>
       )}
 
-      <div className="feed-list-scroll" role="list">
+      <div className="feed-list-scroll" role="list" ref={listScrollRef}>
         {isLoading && articles.length === 0 ? (
           <div className="reader-empty">
             <RefreshCw size={24} className="spin" aria-hidden="true" />
@@ -242,76 +298,94 @@ export function FeedListPane({
             </p>
           </div>
         ) : (
-          articles.map((article) => {
-            const isRead = readIds.has(article.id);
-            const isSaved = savedIds.has(article.id);
-            const isSelected = selectedArticleId === article.id;
-            const showThumb = density === 'magazine' && Boolean(article.imageUrl);
+          <>
+            {articles.map((article) => {
+              const isRead = readIds.has(article.id);
+              const isSaved = savedIds.has(article.id);
+              const isSelected = selectedArticleId === article.id;
+              const showThumb = density === 'magazine' && Boolean(article.imageUrl);
 
-            return (
-              <button
-                type="button"
-                key={article.id}
-                role="listitem"
-                className="article-card"
-                data-selected={isSelected}
-                data-read={isRead}
-                data-has-thumb={showThumb}
-                data-density={density}
-                onClick={() => onSelectArticle(article)}
-              >
-                <div style={{ minInlineSize: 0 }}>
-                  <div className="article-card-meta">
-                    {!isRead && <span className="unread-dot" aria-label="ยังไม่อ่าน" />}
-                    {article.feedFavicon && (
-                      <img
-                        src={article.feedFavicon}
-                        alt=""
-                        className="nav-favicon"
-                        style={{ width: 14, height: 14 }}
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    )}
-                    <span style={{ fontWeight: 600 }}>{article.feedTitle}</span>
-                    <span aria-hidden="true">·</span>
-                    <time dateTime={article.publishedAt}>
-                      {formatRelativeTimeThai(article.publishedAt)}
-                    </time>
-                    {isSaved && (
-                      <Bookmark
-                        size={13}
-                        style={{ color: 'var(--bookmark-gold)', fill: 'currentColor' }}
-                        aria-label="บันทึกไว้แล้ว"
-                      />
+              return (
+                <button
+                  type="button"
+                  key={article.id}
+                  role="listitem"
+                  className="article-card"
+                  data-article-id={article.id}
+                  data-selected={isSelected}
+                  data-read={isRead}
+                  data-has-thumb={showThumb}
+                  data-density={density}
+                  onClick={() => onSelectArticle(article)}
+                >
+                  <div style={{ minInlineSize: 0 }}>
+                    <div className="article-card-meta">
+                      {!isRead && <span className="unread-dot" aria-label="ยังไม่อ่าน" />}
+                      {article.feedFavicon && (
+                        <img
+                          src={article.feedFavicon}
+                          alt=""
+                          className="nav-favicon"
+                          style={{ width: 14, height: 14 }}
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      )}
+                      <span style={{ fontWeight: 600 }}>{article.feedTitle}</span>
+                      <span aria-hidden="true">·</span>
+                      <time dateTime={article.publishedAt}>
+                        {formatRelativeTimeThai(article.publishedAt)}
+                      </time>
+                      {isSaved && (
+                        <Bookmark
+                          size={13}
+                          style={{ color: 'var(--bookmark-gold)', fill: 'currentColor' }}
+                          aria-label="บันทึกไว้แล้ว"
+                        />
+                      )}
+                    </div>
+
+                    <div className="article-card-title">{article.title}</div>
+
+                    {density === 'magazine' && article.summary && (
+                      <p className="article-card-summary">{article.summary}</p>
                     )}
                   </div>
 
-                  <div className="article-card-title">{article.title}</div>
-
-                  {density === 'magazine' && article.summary && (
-                    <p className="article-card-summary">{article.summary}</p>
+                  {showThumb && article.imageUrl && (
+                    <img
+                      src={article.imageUrl}
+                      alt=""
+                      className="article-thumb"
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
                   )}
-                </div>
+                </button>
+              );
+            })}
 
-                {showThumb && article.imageUrl && (
-                  <img
-                    src={article.imageUrl}
-                    alt=""
-                    className="article-thumb"
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                )}
-              </button>
-            );
-          })
+            <div className="feed-end-action">
+              {unreadInList > 0 ? (
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={onMarkAllRead}
+                >
+                  <CheckCheck size={15} aria-hidden="true" />
+                  สิ้นสุดรายการ · ทำเครื่องหมายว่าอ่านแล้วทั้งหมด ({unreadInList})
+                </button>
+              ) : (
+                <span className="feed-end-done">✓ อ่านครบทุกข่าวในรายการนี้แล้ว</span>
+              )}
+            </div>
+          </>
         )}
       </div>
     </section>

@@ -53,6 +53,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   themeStyle: 'editorial',
   layoutMode: 'feedly',
   photoStyle: 'halftone',
+  autoMarkReadOnScroll: true,
 };
 
 export function loadReaderSettings(): ReaderSettings {
