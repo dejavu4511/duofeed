@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import {
-  AlertTriangle,
   Bookmark,
   CheckCheck,
   Columns2,
@@ -13,17 +12,10 @@ import {
   Rows3,
   Search,
   Smartphone,
-  Trash2,
 } from 'lucide-react';
 import { formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, DuoEnvironment, FeedDensity, SmartFilter } from '../core/types';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
-
-export interface FailedFeedItem {
-  id: string;
-  title: string;
-  message: string;
-}
 
 interface FeedListPaneProps {
   heading: string;
@@ -42,9 +34,6 @@ interface FeedListPaneProps {
   onMarkReadBatch: (ids: string[]) => void;
   scrollResetKey: string;
   isLoading: boolean;
-  failedFeeds: FailedFeedItem[];
-  onRemoveFeed: (feedId: string) => void;
-  onRemoveFailedFeeds: () => void;
   lastUpdatedAt: string | null;
   duoEnv: DuoEnvironment;
   showMenuButton: boolean;
@@ -74,9 +63,6 @@ export function FeedListPane({
   onMarkReadBatch,
   scrollResetKey,
   isLoading,
-  failedFeeds,
-  onRemoveFeed,
-  onRemoveFailedFeeds,
   lastUpdatedAt,
   duoEnv,
   showMenuButton,
@@ -256,7 +242,7 @@ export function FeedListPane({
         </div>
       </header>
 
-      {(failedFeeds.length > 0 || lastUpdatedAt || duoBadgeLabel || autoMarkReadOnScroll) && (
+      {(lastUpdatedAt || duoBadgeLabel || autoMarkReadOnScroll) && (
         <div className="feed-status-banner">
           <span>
             {isLoading
@@ -280,43 +266,6 @@ export function FeedListPane({
                 {duoBadgeLabel}
               </span>
             )}
-          </div>
-        </div>
-      )}
-
-      {failedFeeds.length > 0 && (
-        <div className="failed-feeds-bar" role="region" aria-label="ฟีดที่เชื่อมต่อไม่ได้">
-          <div className="failed-feeds-bar-top">
-            <span className="failed-feeds-bar-title">
-              <AlertTriangle size={14} aria-hidden="true" />
-              {failedFeeds.length} ฟีดเชื่อมต่อไม่ได้
-            </span>
-            {failedFeeds.length > 1 && (
-              <button
-                type="button"
-                className="failed-delete-all-btn"
-                id="btn-list-remove-all-failed"
-                onClick={onRemoveFailedFeeds}
-              >
-                ลบทั้งหมด ({failedFeeds.length})
-              </button>
-            )}
-          </div>
-          <div className="failed-feeds-chips">
-            {failedFeeds.map((item) => (
-              <div className="failed-feed-chip" key={item.id} title={item.message}>
-                <span className="failed-feed-chip-name">{item.title}</span>
-                <button
-                  type="button"
-                  className="failed-delete-one-btn"
-                  aria-label={`ลบฟีด ${item.title}`}
-                  onClick={() => onRemoveFeed(item.id)}
-                >
-                  <Trash2 size={12} aria-hidden="true" />
-                  ลบ
-                </button>
-              </div>
-            ))}
           </div>
         </div>
       )}

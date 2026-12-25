@@ -408,9 +408,12 @@ button {
   background: var(--bg-surface);
 }
 
-.nav-error-icon {
-  color: var(--danger);
+.nav-warn-icon {
+  color: light-dark(#b45309, #f59e0b);
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.85;
 }
 
 .nav-count {
@@ -426,17 +429,6 @@ button {
 .nav-item[aria-current="page"] .nav-count {
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.feed-error-pill {
-  flex-shrink: 0;
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  color: var(--danger);
-  background: light-dark(rgba(185, 28, 28, 0.1), rgba(248, 113, 113, 0.16));
-  white-space: nowrap;
 }
 
 .folder-feeds-list {
@@ -530,171 +522,109 @@ button {
   opacity: 1;
 }
 
-.feed-remove-btn-error {
-  opacity: 1;
-  color: var(--danger);
-  background: light-dark(rgba(185, 28, 28, 0.08), rgba(248, 113, 113, 0.14));
-}
-
 .feed-remove-btn:hover {
   color: var(--danger);
-  background: light-dark(rgba(185, 28, 28, 0.14), rgba(248, 113, 113, 0.22));
+  background: light-dark(rgba(185, 28, 28, 0.1), rgba(248, 113, 113, 0.16));
 }
 
-/* Failed Feeds Quick-Delete Card (Sidebar) & Banner (Feed List / Newspaper) */
-.sidebar-failed-card {
-  margin-bottom: 14px;
-  padding: 9px 10px;
+/* Calm Sidebar Status & Restore Notice (No loud banners in main feed) */
+.sidebar-status-note {
+  margin-bottom: 10px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid light-dark(rgba(185, 28, 28, 0.24), rgba(248, 113, 113, 0.3));
-  background: light-dark(rgba(185, 28, 28, 0.06), rgba(248, 113, 113, 0.1));
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
   display: flex;
-  flex-direction: column;
-  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   min-inline-size: 0;
   max-width: 100%;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
 }
 
-.sidebar-failed-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-inline-size: 0;
+.sidebar-restore-note {
+  border-color: light-dark(rgba(21, 128, 61, 0.22), rgba(74, 222, 128, 0.24));
+  background: var(--accent-soft);
 }
 
-.sidebar-failed-title {
+.sidebar-status-text {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--danger);
-  min-inline-size: 0;
-}
-
-.sidebar-failed-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-inline-size: 0;
-}
-
-.sidebar-failed-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  min-inline-size: 0;
-}
-
-.sidebar-failed-name {
-  flex: 1;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.78rem;
-  color: var(--text-primary);
 }
 
-.failed-feeds-bar {
-  margin: 8px 12px 0;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid light-dark(rgba(185, 28, 28, 0.24), rgba(248, 113, 113, 0.3));
-  background: light-dark(rgba(185, 28, 28, 0.06), rgba(248, 113, 113, 0.11));
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.sidebar-status-note svg {
   flex-shrink: 0;
+  color: light-dark(#b45309, #f59e0b);
 }
 
-.failed-feeds-bar-paper {
-  margin: 8px clamp(12px, 2.2vw, 24px) 0;
+.sidebar-restore-note svg {
+  color: var(--accent);
 }
 
-.failed-feeds-bar-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.failed-feeds-bar-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--danger);
-}
-
-.failed-feeds-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.failed-feed-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 3px 5px 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  border: 1px solid light-dark(rgba(185, 28, 28, 0.2), rgba(248, 113, 113, 0.25));
-  font-size: 0.76rem;
-}
-
-.failed-feed-chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 160px;
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.failed-delete-one-btn {
+.sidebar-note-btn {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  min-block-size: 24px;
-  min-inline-size: auto;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--danger);
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 600;
-  transition: opacity 140ms ease;
-}
-
-.failed-delete-one-btn:hover {
-  opacity: 0.88;
-}
-
-.failed-delete-all-btn {
-  flex-shrink: 0;
-  min-block-size: 24px;
+  gap: 4px;
+  min-block-size: 26px;
   min-inline-size: auto;
   padding: 2px 9px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--danger);
-  background: transparent;
-  color: var(--danger);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   font-size: 0.72rem;
   font-weight: 600;
-  transition: background 140ms ease, color 140ms ease;
+  transition: border-color 140ms ease, color 140ms ease;
 }
 
-.failed-delete-all-btn:hover {
-  background: var(--danger);
-  color: #ffffff;
+.sidebar-note-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Lightweight Undo Toast after deleting a feed */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, calc(var(--safe-bottom) + 12px));
+  transform: translateX(-50%);
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100dvw - 32px - var(--safe-right) - var(--safe-left));
+  padding: 9px 12px 9px 16px;
+  border-radius: var(--radius-pill);
+  background: light-dark(#1c1e22, #262930);
+  color: #f4f4f6;
+  font-size: 0.84rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.undo-toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo-toast-btn {
+  flex-shrink: 0;
+  min-block-size: 28px;
+  min-inline-size: auto;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .sidebar-footer {

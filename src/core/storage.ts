@@ -39,6 +39,7 @@ export const storage: StorageAdapter = {
 
 export const STORAGE_KEYS = {
   FEEDS: 'duofeed:feeds:v2',
+  DELETED_FEEDS: 'duofeed:deleted-feeds:v1',
   READ_IDS: 'duofeed:read-ids:v1',
   SAVED_IDS: 'duofeed:saved-ids:v1',
   READER_SETTINGS: 'duofeed:reader-settings:v1',

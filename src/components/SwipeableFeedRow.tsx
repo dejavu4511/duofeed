@@ -180,7 +180,7 @@ export function SwipeableFeedRow({
           aria-current={isSelected ? 'page' : undefined}
           title={
             errorMessage
-              ? `${feed.title} — เชื่อมต่อไม่ได้ (${errorMessage})`
+              ? `${feed.title} — โหลดไม่สำเร็จชั่วคราว (${errorMessage})`
               : `${feed.title} (ปัดซ้ายเพื่อลบ)`
           }
           onClick={() => {
@@ -193,13 +193,7 @@ export function SwipeableFeedRow({
           }}
         >
           <span className="nav-item-main">
-            {isFailed ? (
-              <AlertCircle
-                size={15}
-                className="nav-error-icon"
-                aria-hidden="true"
-              />
-            ) : feed.favicon ? (
+            {feed.favicon ? (
               <img
                 src={feed.favicon}
                 alt=""
@@ -214,24 +208,23 @@ export function SwipeableFeedRow({
             )}
             <span className="nav-item-label">{feed.title}</span>
           </span>
-          {isFailed ? (
-            <span className="feed-error-pill" title={errorMessage}>
-              เชื่อมไม่ได้
+          {isFailed && (
+            <span
+              className="nav-warn-icon"
+              title={`โหลดไม่สำเร็จชั่วคราว: ${errorMessage}`}
+              aria-label="โหลดไม่สำเร็จชั่วคราว"
+            >
+              <AlertCircle size={13} aria-hidden="true" />
             </span>
-          ) : (
-            unreadCount > 0 && <span className="nav-count">{unreadCount}</span>
           )}
+          {unreadCount > 0 && <span className="nav-count">{unreadCount}</span>}
         </button>
 
         <button
           type="button"
-          className={isFailed ? 'feed-remove-btn feed-remove-btn-error' : 'feed-remove-btn'}
+          className="feed-remove-btn"
           aria-label={`ลบฟีด ${feed.title}`}
-          title={
-            errorMessage
-              ? `เชื่อมต่อไม่ได้ (${errorMessage}) — กดเพื่อลบฟีดนี้`
-              : `ลบฟีด ${feed.title}`
-          }
+          title={`ลบฟีด ${feed.title}`}
           onClick={() => {
             if (suppressClickRef.current) return;
             onRemove(feed.id);

@@ -22,6 +22,10 @@ export function App() {
   const { theme, setTheme, systemDark } = useTheme();
 
   const [feeds, setFeeds] = useState<FeedSource[]>(() => loadStoredFeeds(STARTER_FEEDS));
+  const [deletedFeeds, setDeletedFeeds] = useState<FeedSource[]>(() =>
+    storage.get<FeedSource[]>(STORAGE_KEYS.DELETED_FEEDS, []),
+  );
+  const [undoFeed, setUndoFeed] = useState<FeedSource | null>(null);
   const [articles, setArticles] = useState<Article[]>(() =>
     storage.get<Article[]>(STORAGE_KEYS.CACHED_ARTICLES, []),
   );
@@ -52,12 +56,17 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const drawerRef = useRef<HTMLDialogElement>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const duoEnv = useDuoPosture();
 
   // Persist user data via swappable storage adapter
   useEffect(() => {
     storage.set(STORAGE_KEYS.FEEDS, feeds);
   }, [feeds]);
+
+  useEffect(() => {
+    storage.set(STORAGE_KEYS.DELETED_FEEDS, deletedFeeds);
+  }, [deletedFeeds]);
 
   useEffect(() => {
     storage.set(STORAGE_KEYS.READ_IDS, Array.from(readIds));
@@ -405,6 +414,7 @@ export function App() {
 
   const handleRemoveFeed = useCallback(
     (feedId: string) => {
+      const target = feeds.find((f) => f.id === feedId);
       setFeeds((prev) => prev.filter((f) => f.id !== feedId));
       setArticles((prev) => prev.filter((a) => a.feedId !== feedId));
       setFailedFeeds((prev) => {
@@ -413,23 +423,79 @@ export function App() {
         delete next[feedId];
         return next;
       });
+      if (target) {
+        setDeletedFeeds((prev) => {
+          const url = target.feedUrl.toLowerCase().replace(/\/+$/, '');
+          const filtered = prev.filter((f) => f.feedUrl.toLowerCase().replace(/\/+$/, '') !== url);
+          return [target, ...filtered].slice(0, 30);
+        });
+        setUndoFeed(target);
+        if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = window.setTimeout(() => {
+          setUndoFeed(null);
+          undoTimerRef.current = null;
+        }, 6000);
+      }
       if (selection.kind === 'feed' && selection.feedId === feedId) {
         setSelection({ kind: 'unread' });
       }
     },
-    [selection],
+    [feeds, selection],
   );
 
-  const handleRemoveFailedFeeds = useCallback(() => {
-    const failedIds = new Set(Object.keys(failedFeeds));
-    if (failedIds.size === 0) return;
-    setFeeds((prev) => prev.filter((f) => !failedIds.has(f.id)));
-    setArticles((prev) => prev.filter((a) => !failedIds.has(a.feedId)));
-    setFailedFeeds({});
-    if (selection.kind === 'feed' && failedIds.has(selection.feedId)) {
-      setSelection({ kind: 'unread' });
+  const restorableFeeds = useMemo(() => {
+    const activeUrls = new Set(feeds.map((f) => f.feedUrl.toLowerCase().replace(/\/+$/, '')));
+    const combined: FeedSource[] = [];
+    const seen = new Set<string>();
+    for (const candidate of [...deletedFeeds, ...STARTER_FEEDS]) {
+      const key = candidate.feedUrl.toLowerCase().replace(/\/+$/, '');
+      if (activeUrls.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      combined.push(candidate);
     }
-  }, [failedFeeds, selection]);
+    return combined;
+  }, [deletedFeeds, feeds]);
+
+  const handleRestoreFeeds = useCallback(() => {
+    if (restorableFeeds.length === 0) return;
+    setFeeds((prev) => {
+      const existing = new Set(prev.map((f) => f.feedUrl.toLowerCase().replace(/\/+$/, '')));
+      const additions = restorableFeeds.filter(
+        (f) => !existing.has(f.feedUrl.toLowerCase().replace(/\/+$/, '')),
+      );
+      return [...prev, ...additions];
+    });
+    setDeletedFeeds([]);
+    setUndoFeed(null);
+  }, [restorableFeeds]);
+
+  const handleUndoDelete = useCallback(() => {
+    if (!undoFeed) return;
+    const feedToRestore = undoFeed;
+    setFeeds((prev) => {
+      const existing = new Set(prev.map((f) => f.feedUrl.toLowerCase().replace(/\/+$/, '')));
+      const key = feedToRestore.feedUrl.toLowerCase().replace(/\/+$/, '');
+      return existing.has(key) ? prev : [...prev, feedToRestore];
+    });
+    setDeletedFeeds((prev) =>
+      prev.filter(
+        (f) =>
+          f.feedUrl.toLowerCase().replace(/\/+$/, '') !==
+          feedToRestore.feedUrl.toLowerCase().replace(/\/+$/, ''),
+      ),
+    );
+    setUndoFeed(null);
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  }, [undoFeed]);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   const handleUpdateReaderSettings = useCallback((patch: Partial<ReaderSettings>) => {
     setReaderSettings((prev) => ({ ...prev, ...patch }));
@@ -538,14 +604,6 @@ export function App() {
     ? filteredArticles.findIndex((a) => a.id === railArticle.id)
     : -1;
 
-  const failedFeedItems = useMemo(
-    () =>
-      feeds
-        .filter((f) => Boolean(failedFeeds[f.id]))
-        .map((f) => ({ id: f.id, title: f.title, message: failedFeeds[f.id] })),
-    [failedFeeds, feeds],
-  );
-
   const desktopSidebar =
     duoEnv.mode === 'desktop' ? (
       <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
@@ -558,10 +616,12 @@ export function App() {
           unreadByFeed={unreadByFeed}
           unreadByFolder={unreadByFolder}
           failedFeeds={failedFeeds}
+          restorableCount={restorableFeeds.length}
+          onRetryFailed={() => void loadAllFeeds(feeds, true)}
+          onRestoreFeeds={handleRestoreFeeds}
           onOpenAddFeed={() => setIsAddFeedOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onRemoveFeed={handleRemoveFeed}
-          onRemoveFailedFeeds={handleRemoveFailedFeeds}
         />
       </aside>
     ) : null;
@@ -605,9 +665,6 @@ export function App() {
             menuSide={effectiveMenuSide}
             hasSideRail={hasSideRail}
             isLoading={isLoading}
-            failedFeeds={failedFeedItems}
-            onRemoveFeed={handleRemoveFeed}
-            onRemoveFailedFeeds={handleRemoveFailedFeeds}
             onOpenDrawer={openDrawer}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onOpenAddFeed={() => setIsAddFeedOpen(true)}
@@ -652,9 +709,6 @@ export function App() {
               onMarkReadBatch={handleMarkReadBatch}
               scrollResetKey={scrollResetKey}
               isLoading={isLoading}
-              failedFeeds={failedFeedItems}
-              onRemoveFeed={handleRemoveFeed}
-              onRemoveFailedFeeds={handleRemoveFailedFeeds}
               lastUpdatedAt={lastUpdatedAt}
               duoEnv={duoEnv}
               showMenuButton={duoEnv.mode !== 'desktop'}
@@ -836,14 +890,30 @@ export function App() {
             unreadByFeed={unreadByFeed}
             unreadByFolder={unreadByFolder}
             failedFeeds={failedFeeds}
+            restorableCount={restorableFeeds.length}
+            onRetryFailed={() => void loadAllFeeds(feeds, true)}
+            onRestoreFeeds={handleRestoreFeeds}
             onOpenAddFeed={() => setIsAddFeedOpen(true)}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onRemoveFeed={handleRemoveFeed}
-            onRemoveFailedFeeds={handleRemoveFailedFeeds}
             onCloseDrawer={closeDrawer}
             idPrefix={isNewspaperLayout ? 'drawer-' : ''}
           />
         </dialog>
+      )}
+
+      {undoFeed && (
+        <div className="undo-toast" role="status" aria-live="polite">
+          <span className="undo-toast-text">ลบ &ldquo;{undoFeed.title}&rdquo; แล้ว</span>
+          <button
+            type="button"
+            className="undo-toast-btn"
+            id="btn-undo-delete-feed"
+            onClick={handleUndoDelete}
+          >
+            เลิกทำ
+          </button>
+        </div>
       )}
 
       <FeedManagerDialog

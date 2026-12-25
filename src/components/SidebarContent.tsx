@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import {
-  AlertTriangle,
+  AlertCircle,
   Bookmark,
   FolderOpen,
   Inbox,
   Newspaper,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Settings,
-  Trash2,
   X,
 } from 'lucide-react';
 import type { FeedSource } from '../core/types';
@@ -29,10 +30,12 @@ interface SidebarContentProps {
   unreadByFeed: Record<string, number>;
   unreadByFolder: Record<string, number>;
   failedFeeds: Record<string, string>;
+  restorableCount: number;
+  onRetryFailed: () => void;
+  onRestoreFeeds: () => void;
   onOpenAddFeed: () => void;
   onOpenSettings: () => void;
   onRemoveFeed: (feedId: string) => void;
-  onRemoveFailedFeeds: () => void;
   onCloseDrawer?: () => void;
   idPrefix?: string;
 }
@@ -46,16 +49,18 @@ export function SidebarContent({
   unreadByFeed,
   unreadByFolder,
   failedFeeds,
+  restorableCount,
+  onRetryFailed,
+  onRestoreFeeds,
   onOpenAddFeed,
   onOpenSettings,
   onRemoveFeed,
-  onRemoveFailedFeeds,
   onCloseDrawer,
   idPrefix = '',
 }: SidebarContentProps) {
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
   const folders = Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป')));
-  const failedList = feeds.filter((f) => Boolean(failedFeeds[f.id]));
+  const failedCount = feeds.filter((f) => Boolean(failedFeeds[f.id])).length;
 
   const handleSelect = (next: ActiveSelection) => {
     setOpenSwipeId(null);
@@ -157,42 +162,37 @@ export function SidebarContent({
           </button>
         </div>
 
-        {failedList.length > 0 && (
-          <div className="sidebar-failed-card" role="region" aria-label="ฟีดที่เชื่อมต่อไม่ได้">
-            <div className="sidebar-failed-header">
-              <span className="sidebar-failed-title">
-                <AlertTriangle size={14} aria-hidden="true" />
-                เชื่อมต่อไม่ได้ ({failedList.length})
-              </span>
-              {failedList.length > 1 && (
-                <button
-                  type="button"
-                  className="failed-delete-all-btn"
-                  id={`${idPrefix}btn-remove-all-failed`}
-                  onClick={onRemoveFailedFeeds}
-                >
-                  ลบทั้งหมด
-                </button>
-              )}
-            </div>
-            <div className="sidebar-failed-list">
-              {failedList.map((feed) => (
-                <div className="sidebar-failed-item" key={feed.id}>
-                  <span className="sidebar-failed-name" title={failedFeeds[feed.id]}>
-                    {feed.title}
-                  </span>
-                  <button
-                    type="button"
-                    className="failed-delete-one-btn"
-                    aria-label={`ลบฟีด ${feed.title}`}
-                    onClick={() => onRemoveFeed(feed.id)}
-                  >
-                    <Trash2 size={12} aria-hidden="true" />
-                    ลบ
-                  </button>
-                </div>
-              ))}
-            </div>
+        {failedCount > 0 && (
+          <div className="sidebar-status-note" role="status">
+            <span className="sidebar-status-text">
+              <AlertCircle size={13} aria-hidden="true" />
+              โหลดไม่ได้ชั่วคราว {failedCount} ฟีด
+            </span>
+            <button
+              type="button"
+              className="sidebar-note-btn"
+              onClick={onRetryFailed}
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              ลองใหม่
+            </button>
+          </div>
+        )}
+
+        {restorableCount > 0 && (
+          <div className="sidebar-status-note sidebar-restore-note">
+            <span className="sidebar-status-text">
+              <RotateCcw size={13} aria-hidden="true" />
+              มีฟีดที่ลบไป ({restorableCount})
+            </span>
+            <button
+              type="button"
+              className="sidebar-note-btn"
+              id={`${idPrefix}btn-restore-feeds`}
+              onClick={onRestoreFeeds}
+            >
+              กู้คืนทั้งหมด
+            </button>
           </div>
         )}
 
