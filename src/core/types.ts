@@ -71,6 +71,7 @@ export interface ReaderSettings {
   photoStyle: PhotoStyle;
   autoMarkReadOnScroll: boolean;
   menuSide: MenuSidePreference;
+  sideRail: boolean;
 }
 
 export interface DuoEnvironment {
@@ -79,4 +80,9 @@ export interface DuoEnvironment {
   horizontalSegments: number;
   verticalSegments: number;
   hingeGapPx: number;
+  /** Active iPhone Duo 84pt status-bar side column (when env(safe-area-inset-right/left) >= 56px) */
+  sideRailEdge: 'left' | 'right' | null;
+  sideRailWidth: number;
+  /** Clearance from top of screen below camera + clock + Wi-Fi + signal cluster */
+  sideRailTopInset: number;
 }

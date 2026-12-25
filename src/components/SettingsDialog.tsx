@@ -149,6 +149,31 @@ export function SettingsDialog({
 
         <div className="settings-row">
           <div>
+            <div className="field-label">แถบปุ่มด้านข้าง iPhone Duo (Side Rail)</div>
+            <div className="discover-desc">
+              ย้ายปุ่มควบคุมหลักมาเรียงแนวตั้งในแถบด้านขวาใต้ไอคอน Wi-Fi อัตโนมัติเมื่อพับจอหรือเปิดแบบเต็มจอ
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เปิดปิดแถบปุ่มด้านข้าง iPhone Duo">
+            <button
+              type="button"
+              aria-pressed={readerSettings.sideRail}
+              onClick={() => onUpdateReaderSettings({ sideRail: true })}
+            >
+              อัตโนมัติ
+            </button>
+            <button
+              type="button"
+              aria-pressed={!readerSettings.sideRail}
+              onClick={() => onUpdateReaderSettings({ sideRail: false })}
+            >
+              ปิด
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
             <div className="field-label">ตำแหน่งปุ่มเมนูและแถบฟีด (Menu Side)</div>
             <div className="discover-desc">
               ค่าเริ่มต้นอัตโนมัติจะย้ายปุ่มเมนูและลิ้นชักไปฝั่งขวาเมื่อพับจอ (จอนอก 5.4&quot;) เพื่อให้กดมือเดียวถนัด และอยู่ฝั่งซ้ายเมื่อกางจอ

@@ -49,6 +49,7 @@ interface FeedListPaneProps {
   duoEnv: DuoEnvironment;
   showMenuButton: boolean;
   menuSide: 'left' | 'right';
+  hasSideRail: boolean;
   onOpenDrawer: () => void;
   onSwitchToNewspaper: () => void;
   onRefresh: () => void;
@@ -80,6 +81,7 @@ export function FeedListPane({
   duoEnv,
   showMenuButton,
   menuSide,
+  hasSideRail,
   onOpenDrawer,
   onSwitchToNewspaper,
   onRefresh,
@@ -128,11 +130,14 @@ export function FeedListPane({
       <header className="feed-topbar">
         <div className="feed-topbar-row">
           <div className="feed-heading-group">
-            {menuSide === 'left' && menuButton}
+            {!hasSideRail && menuSide === 'left' && menuButton}
             <h1 className="feed-heading">{heading}</h1>
           </div>
 
-          <div className="toolbar-actions">
+          {hasSideRail ? (
+            unreadInList > 0 && <span className="nav-count">{unreadInList}</span>
+          ) : (
+            <div className="toolbar-actions">
             <button
               type="button"
               className="icon-btn"
@@ -204,7 +209,8 @@ export function FeedListPane({
               />
             </button>
             {menuSide === 'right' && menuButton}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="search-filter-row">

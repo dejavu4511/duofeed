@@ -55,6 +55,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   photoStyle: 'halftone',
   autoMarkReadOnScroll: true,
   menuSide: 'auto',
+  sideRail: true,
 };
 
 export function loadReaderSettings(): ReaderSettings {

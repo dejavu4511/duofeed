@@ -51,6 +51,11 @@
 
   --target-size: 32px;
   --hinge-width: 0px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 @media (pointer: coarse) {
@@ -144,6 +149,7 @@ button {
    ========================================================= */
 
 .app-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   height: 100%;
@@ -162,6 +168,10 @@ button {
   flex-direction: column;
   background: var(--bg-app);
   overflow: hidden;
+  padding-top: var(--safe-top);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
 }
 
 .duofeed-shell {
@@ -172,10 +182,6 @@ button {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* Desktop 3-column layout */
@@ -767,9 +773,9 @@ button {
 .drawer-dialog {
   inset: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
   border: 0;
-  width: min(300px, 84dvw);
+  width: min(calc(300px + var(--safe-left)), 88dvw);
   height: 100dvh;
   max-width: none;
   max-height: none;
@@ -781,6 +787,8 @@ button {
 .drawer-dialog[data-side="right"] {
   margin-inline-start: auto;
   margin-inline-end: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+  width: min(calc(300px + var(--safe-right)), 92dvw);
 }
 
 .drawer-dialog[open] {
@@ -1478,6 +1486,7 @@ button {
    Biblio Times Inspired Newspaper Theme & Broadsheet Spread
    ========================================================= */
 
+:root[data-theme-style="newspaper"],
 .app-stage[data-theme-style="newspaper"] {
   --bg-app: light-dark(#efe8d8, #141311);
   --bg-sidebar: light-dark(#e7decb, #11100e);
@@ -1528,10 +1537,6 @@ button {
   );
   background-size: 6px 6px;
   color: var(--text-primary);
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
 }
 
 .paper-masthead {
@@ -1539,6 +1544,13 @@ button {
   padding: 10px clamp(12px, 2.2vw, 24px) 0;
   border-bottom: 3px double var(--paper-rule);
   background: var(--bg-surface);
+}
+
+.paper-masthead-solo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
 }
 
 .paper-masthead-top {
@@ -2274,3 +2286,109 @@ button {
     transition: none;
   }
 }
+
+/* =========================================================
+   iPhone Duo Trailing 84pt Side Rail (Below Wi-Fi / Status Icons)
+   ========================================================= */
+
+.duo-side-rail {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline: 8px;
+  padding-bottom: max(18px, var(--safe-bottom));
+  background: var(--bg-app);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.duo-side-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.duo-side-rail[data-edge="right"] {
+  right: 0;
+  border-inline-start: 1px solid var(--border-subtle);
+}
+
+.duo-side-rail[data-edge="left"] {
+  left: 0;
+  border-inline-end: 1px solid var(--border-subtle);
+}
+
+.duo-rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.duo-rail-btn {
+  width: 60px;
+  min-inline-size: 48px;
+  min-block-size: 50px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-decoration: none;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 100ms ease;
+}
+
+.duo-rail-btn:hover {
+  background: var(--bg-surface-muted);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.duo-rail-btn:active {
+  transform: scale(0.95);
+}
+
+.duo-rail-btn:disabled {
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.duo-rail-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: light-dark(rgba(21, 128, 61, 0.25), rgba(74, 222, 128, 0.28));
+  color: var(--accent);
+}
+
+.app-stage[data-theme-style="newspaper"] .duo-rail-btn[aria-pressed="true"] {
+  border-color: light-dark(rgba(139, 30, 30, 0.26), rgba(223, 133, 108, 0.3));
+}
+
+.duo-rail-btn-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.duo-rail-btn-accent:hover {
+  background: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.duo-rail-label {
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+

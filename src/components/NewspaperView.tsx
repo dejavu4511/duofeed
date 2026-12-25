@@ -57,6 +57,7 @@ interface NewspaperViewProps {
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
   duoEnv: DuoEnvironment;
   menuSide: 'left' | 'right';
+  hasSideRail: boolean;
   isLoading: boolean;
   failedFeeds: FailedFeedItem[];
   onRemoveFeed: (feedId: string) => void;
@@ -101,6 +102,7 @@ export function NewspaperView({
   onUpdateSettings,
   duoEnv,
   menuSide,
+  hasSideRail,
   isLoading,
   failedFeeds,
   onRemoveFeed,
@@ -428,123 +430,129 @@ export function NewspaperView({
       data-photo={readerSettings.photoStyle}
     >
       {/* Classic Broadsheet Masthead */}
-      <header className="paper-masthead">
-        <div className="paper-masthead-top">
-          <div className="paper-masthead-controls">
-            {menuSide === 'left' && (
-              <button
-                type="button"
-                className="icon-btn"
-                id="btn-open-drawer"
-                aria-label="เปิดแหล่งข่าวและฟีด"
-                title="แหล่งข่าว & โฟลเดอร์"
-                onClick={onOpenDrawer}
-              >
-                <Menu size={19} aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="button"
-              className="paper-mode-switch"
-              id="btn-switch-to-feedly"
-              onClick={() => onUpdateSettings({ layoutMode: 'feedly' })}
-              title="สลับกลับเป็นมุมมอง Feedly"
-            >
-              <LayoutList size={14} aria-hidden="true" />
-              <span>Feedly</span>
-            </button>
-          </div>
-
-          <div className="paper-title-block">
+      <header className="paper-masthead" data-side-rail={hasSideRail}>
+        {hasSideRail ? (
+          <div className="paper-masthead-solo">
             <h1 className="paper-masthead-title">THE DUO TIMES</h1>
           </div>
-
-          <div className="paper-masthead-controls" style={{ justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              className="icon-btn"
-              id="btn-toggle-scroll-read"
-              aria-label={
-                readerSettings.autoMarkReadOnScroll
-                  ? 'ปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
-                  : 'เปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
-              }
-              aria-pressed={readerSettings.autoMarkReadOnScroll}
-              title={
-                readerSettings.autoMarkReadOnScroll
-                  ? 'สกอลล์ผ่าน = อ่านแล้ว (เปิดอยู่ — กดเพื่อปิด)'
-                  : 'สกอลล์ผ่าน = อ่านแล้ว (ปิดอยู่ — กดเพื่อเปิด)'
-              }
-              onClick={() =>
-                onUpdateSettings({
-                  autoMarkReadOnScroll: !readerSettings.autoMarkReadOnScroll,
-                })
-              }
-            >
-              {readerSettings.autoMarkReadOnScroll ? (
-                <Eye size={17} aria-hidden="true" />
-              ) : (
-                <EyeOff size={17} aria-hidden="true" />
+        ) : (
+          <div className="paper-masthead-top">
+            <div className="paper-masthead-controls">
+              {menuSide === 'left' && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  id="btn-open-drawer"
+                  aria-label="เปิดแหล่งข่าวและฟีด"
+                  title="แหล่งข่าว & โฟลเดอร์"
+                  onClick={onOpenDrawer}
+                >
+                  <Menu size={19} aria-hidden="true" />
+                </button>
               )}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              id="btn-toggle-photo-style"
-              aria-label={
-                readerSettings.photoStyle === 'halftone'
-                  ? 'เปลี่ยนภาพเป็นสีปกติ'
-                  : 'เปลี่ยนภาพเป็นพิมพ์ขาวดำ Halftone'
-              }
-              aria-pressed={readerSettings.photoStyle === 'halftone'}
-              title={
-                readerSettings.photoStyle === 'halftone'
-                  ? 'ภาพพิมพ์ Halftone (กดเพื่อดูภาพสี)'
-                  : 'ภาพสีปกติ (กดเพื่อดูแบบพิมพ์ Halftone)'
-              }
-              onClick={() =>
-                onUpdateSettings({
-                  photoStyle: readerSettings.photoStyle === 'halftone' ? 'color' : 'halftone',
-                })
-              }
-            >
-              <ImageIcon size={17} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              id="btn-refresh-feeds"
-              aria-label="พิมพ์ฉบับใหม่ล่าสุด"
-              title="อัปเดตฉบับล่าสุด"
-              onClick={onRefresh}
-              disabled={isLoading}
-            >
-              <RefreshCw size={16} className={isLoading ? 'spin' : undefined} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              id="btn-open-settings"
-              aria-label="ตั้งค่าหนังสือพิมพ์และธีม"
-              title="ตั้งค่าธีมและการพิมพ์"
-              onClick={onOpenSettings}
-            >
-              <Settings size={17} aria-hidden="true" />
-            </button>
-            {menuSide === 'right' && (
+              <button
+                type="button"
+                className="paper-mode-switch"
+                id="btn-switch-to-feedly"
+                onClick={() => onUpdateSettings({ layoutMode: 'feedly' })}
+                title="สลับกลับเป็นมุมมอง Feedly"
+              >
+                <LayoutList size={14} aria-hidden="true" />
+                <span>Feedly</span>
+              </button>
+            </div>
+
+            <div className="paper-title-block">
+              <h1 className="paper-masthead-title">THE DUO TIMES</h1>
+            </div>
+
+            <div className="paper-masthead-controls" style={{ justifyContent: 'flex-end' }}>
               <button
                 type="button"
                 className="icon-btn"
-                id="btn-open-drawer"
-                aria-label="เปิดแหล่งข่าวและฟีด"
-                title="แหล่งข่าว & โฟลเดอร์"
-                onClick={onOpenDrawer}
+                id="btn-toggle-scroll-read"
+                aria-label={
+                  readerSettings.autoMarkReadOnScroll
+                    ? 'ปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
+                    : 'เปิดการทำเครื่องหมายอ่านแล้วเมื่อเลื่อนผ่าน'
+                }
+                aria-pressed={readerSettings.autoMarkReadOnScroll}
+                title={
+                  readerSettings.autoMarkReadOnScroll
+                    ? 'สกอลล์ผ่าน = อ่านแล้ว (เปิดอยู่ — กดเพื่อปิด)'
+                    : 'สกอลล์ผ่าน = อ่านแล้ว (ปิดอยู่ — กดเพื่อเปิด)'
+                }
+                onClick={() =>
+                  onUpdateSettings({
+                    autoMarkReadOnScroll: !readerSettings.autoMarkReadOnScroll,
+                  })
+                }
               >
-                <Menu size={19} aria-hidden="true" />
+                {readerSettings.autoMarkReadOnScroll ? (
+                  <Eye size={17} aria-hidden="true" />
+                ) : (
+                  <EyeOff size={17} aria-hidden="true" />
+                )}
               </button>
-            )}
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-toggle-photo-style"
+                aria-label={
+                  readerSettings.photoStyle === 'halftone'
+                    ? 'เปลี่ยนภาพเป็นสีปกติ'
+                    : 'เปลี่ยนภาพเป็นพิมพ์ขาวดำ Halftone'
+                }
+                aria-pressed={readerSettings.photoStyle === 'halftone'}
+                title={
+                  readerSettings.photoStyle === 'halftone'
+                    ? 'ภาพพิมพ์ Halftone (กดเพื่อดูภาพสี)'
+                    : 'ภาพสีปกติ (กดเพื่อดูแบบพิมพ์ Halftone)'
+                }
+                onClick={() =>
+                  onUpdateSettings({
+                    photoStyle: readerSettings.photoStyle === 'halftone' ? 'color' : 'halftone',
+                  })
+                }
+              >
+                <ImageIcon size={17} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-refresh-feeds"
+                aria-label="พิมพ์ฉบับใหม่ล่าสุด"
+                title="อัปเดตฉบับล่าสุด"
+                onClick={onRefresh}
+                disabled={isLoading}
+              >
+                <RefreshCw size={16} className={isLoading ? 'spin' : undefined} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-open-settings"
+                aria-label="ตั้งค่าหนังสือพิมพ์และธีม"
+                title="ตั้งค่าธีมและการพิมพ์"
+                onClick={onOpenSettings}
+              >
+                <Settings size={17} aria-hidden="true" />
+              </button>
+              {menuSide === 'right' && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  id="btn-open-drawer"
+                  aria-label="เปิดแหล่งข่าวและฟีด"
+                  title="แหล่งข่าว & โฟลเดอร์"
+                  onClick={onOpenDrawer}
+                >
+                  <Menu size={19} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="paper-dateline">
           <span>{dateLine}</span>

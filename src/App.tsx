@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArticleReaderPane } from './components/ArticleReaderPane';
+import { DuoSideRail } from './components/DuoSideRail';
 import { FeedListPane } from './components/FeedListPane';
 import { FeedManagerDialog } from './components/FeedManagerDialog';
 import { NewspaperView } from './components/NewspaperView';
@@ -514,15 +515,28 @@ export function App() {
   const showInlineReader = duoEnv.mode !== 'compact';
   const hasVisibleHinge = duoEnv.horizontalSegments >= 2;
   const effectiveThemeStyle = isNewspaperLayout ? 'newspaper' : readerSettings.themeStyle;
+  const hasSideRail = readerSettings.sideRail && duoEnv.sideRailEdge !== null;
   const effectiveMenuSide: 'left' | 'right' =
     readerSettings.menuSide === 'auto'
-      ? duoEnv.mode === 'compact'
-        ? 'right'
-        : 'left'
+      ? duoEnv.sideRailEdge ?? (duoEnv.mode === 'compact' ? 'right' : 'left')
       : readerSettings.menuSide;
   const scrollResetKey = `${selection.kind}:${
     'folder' in selection ? selection.folder : 'feedId' in selection ? selection.feedId : ''
   }:${smartFilter}:${readerSettings.layoutMode}`;
+
+  // Sync active theme palette to <html> so iPhone Duo edge/status-bar areas match the app background
+  useEffect(() => {
+    document.documentElement.dataset.themeStyle = effectiveThemeStyle;
+  }, [effectiveThemeStyle]);
+
+  const isCompactReaderOpen = isNewspaperLayout
+    ? duoEnv.mode === 'compact' && Boolean(activePaperStory)
+    : showReaderOverlay;
+
+  const railArticle = isNewspaperLayout ? activePaperStory : activeArticle;
+  const railArticleIndex = railArticle
+    ? filteredArticles.findIndex((a) => a.id === railArticle.id)
+    : -1;
 
   const failedFeedItems = useMemo(
     () =>
@@ -553,7 +567,11 @@ export function App() {
     ) : null;
 
   return (
-    <div className="app-stage" data-theme-style={effectiveThemeStyle}>
+    <div
+      className="app-stage"
+      data-theme-style={effectiveThemeStyle}
+      data-side-rail={hasSideRail ? duoEnv.sideRailEdge : 'none'}
+    >
       <div className="device-frame">
         {isNewspaperLayout ? (
           <NewspaperView
@@ -585,6 +603,7 @@ export function App() {
             onUpdateSettings={handleUpdateReaderSettings}
             duoEnv={duoEnv}
             menuSide={effectiveMenuSide}
+            hasSideRail={hasSideRail}
             isLoading={isLoading}
             failedFeeds={failedFeedItems}
             onRemoveFeed={handleRemoveFeed}
@@ -640,6 +659,7 @@ export function App() {
               duoEnv={duoEnv}
               showMenuButton={duoEnv.mode !== 'desktop'}
               menuSide={effectiveMenuSide}
+              hasSideRail={hasSideRail}
               onOpenDrawer={openDrawer}
               onSwitchToNewspaper={() => {
                 setPaperStoryId(null);
@@ -722,6 +742,81 @@ export function App() {
           </div>
         )}
       </div>
+
+      {/* Native-feeling iPhone Duo Vertical Side Rail tucked cleanly beneath the Wi-Fi/status icons */}
+      {hasSideRail && duoEnv.sideRailEdge && (
+        <DuoSideRail
+          edge={duoEnv.sideRailEdge}
+          widthPx={duoEnv.sideRailWidth}
+          topInsetPx={duoEnv.sideRailTopInset}
+          layoutMode={readerSettings.layoutMode}
+          density={readerSettings.density}
+          photoStyle={readerSettings.photoStyle}
+          autoMarkReadOnScroll={readerSettings.autoMarkReadOnScroll}
+          isLoading={isLoading}
+          isReaderOpen={isCompactReaderOpen}
+          hasPrev={railArticleIndex > 0}
+          hasNext={railArticleIndex >= 0 && railArticleIndex < filteredArticles.length - 1}
+          isCurrentSaved={railArticle ? savedIds.has(railArticle.id) : false}
+          isCurrentRead={railArticle ? readIds.has(railArticle.id) : false}
+          currentArticleLink={railArticle?.link ?? null}
+          onOpenDrawer={openDrawer}
+          onToggleLayout={() => {
+            if (isNewspaperLayout) {
+              handleUpdateReaderSettings({ layoutMode: 'feedly' });
+            } else {
+              setPaperStoryId(null);
+              setSessionAutoReadIds(new Set());
+              handleUpdateReaderSettings({
+                layoutMode: 'newspaper',
+                themeStyle: 'newspaper',
+              });
+            }
+          }}
+          onToggleScrollRead={() =>
+            handleUpdateReaderSettings({
+              autoMarkReadOnScroll: !readerSettings.autoMarkReadOnScroll,
+            })
+          }
+          onToggleDensity={() =>
+            handleUpdateReaderSettings({
+              density: readerSettings.density === 'magazine' ? 'compact' : 'magazine',
+            })
+          }
+          onTogglePhotoStyle={() =>
+            handleUpdateReaderSettings({
+              photoStyle: readerSettings.photoStyle === 'halftone' ? 'color' : 'halftone',
+            })
+          }
+          onMarkAllRead={handleMarkAllRead}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onRefresh={() => void loadAllFeeds(feeds, true)}
+          onCloseReader={() => {
+            if (isNewspaperLayout) setPaperStoryId(null);
+            else setCompactView('list');
+          }}
+          onPrevArticle={() => {
+            if (railArticleIndex > 0) {
+              const prev = filteredArticles[railArticleIndex - 1];
+              if (isNewspaperLayout) handleSelectPaperStory(prev);
+              else handleSelectArticle(prev);
+            }
+          }}
+          onNextArticle={() => {
+            if (railArticleIndex >= 0 && railArticleIndex < filteredArticles.length - 1) {
+              const next = filteredArticles[railArticleIndex + 1];
+              if (isNewspaperLayout) handleSelectPaperStory(next);
+              else handleSelectArticle(next);
+            }
+          }}
+          onToggleSave={() => {
+            if (railArticle) handleToggleSave(railArticle.id);
+          }}
+          onToggleRead={() => {
+            if (railArticle) handleToggleRead(railArticle.id);
+          }}
+        />
+      )}
 
       {/* Native <dialog> Navigation Drawer for iPhone Duo, Mobile, and Newspaper Mode */}
       {showDrawerDialog && (
