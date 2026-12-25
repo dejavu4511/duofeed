@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { DuoEnvironment, DuoSimulationMode } from '../core/types';
+import type { DuoEnvironment } from '../core/types';
 
 interface DevicePostureLike extends EventTarget {
   type: 'continuous' | 'folded';
@@ -18,38 +18,7 @@ declare global {
   }
 }
 
-function measureNativeDuo(simulation: DuoSimulationMode): DuoEnvironment {
-  if (simulation === 'duo-outer' || simulation === 'duo-split-view') {
-    return {
-      mode: 'compact',
-      posture: 'continuous',
-      horizontalSegments: 1,
-      verticalSegments: 1,
-      hingeGapPx: 0,
-      simulation,
-    };
-  }
-  if (simulation === 'duo-inner-landscape') {
-    return {
-      mode: 'dual-pane',
-      posture: 'folded',
-      horizontalSegments: 2,
-      verticalSegments: 1,
-      hingeGapPx: 24,
-      simulation,
-    };
-  }
-  if (simulation === 'duo-inner-portrait') {
-    return {
-      mode: 'dual-pane',
-      posture: 'continuous',
-      horizontalSegments: 1,
-      verticalSegments: 1,
-      hingeGapPx: 0,
-      simulation,
-    };
-  }
-
+function measureNativeDuo(): DuoEnvironment {
   // Real browser detection using Safari 27.1+ / Chromium Foldable Web APIs + fluid viewport size
   const width = window.innerWidth;
   const posture: 'continuous' | 'folded' =
@@ -96,18 +65,15 @@ function measureNativeDuo(simulation: DuoSimulationMode): DuoEnvironment {
     horizontalSegments: hasTwoHorizontalSegments ? 2 : 1,
     verticalSegments: hasTwoVerticalSegments ? 2 : 1,
     hingeGapPx,
-    simulation,
   };
 }
 
-export function useDuoPosture(simulation: DuoSimulationMode): DuoEnvironment {
-  const [env, setEnv] = useState<DuoEnvironment>(() => measureNativeDuo(simulation));
+export function useDuoPosture(): DuoEnvironment {
+  const [env, setEnv] = useState<DuoEnvironment>(() => measureNativeDuo());
 
   useEffect(() => {
-    const update = () => setEnv(measureNativeDuo(simulation));
+    const update = () => setEnv(measureNativeDuo());
     update();
-
-    if (simulation !== 'auto') return;
 
     const hSegMq = window.matchMedia('(horizontal-viewport-segments: 2)');
     const vSegMq = window.matchMedia('(vertical-viewport-segments: 2)');
@@ -126,7 +92,7 @@ export function useDuoPosture(simulation: DuoSimulationMode): DuoEnvironment {
       postureMq.removeEventListener('change', update);
       navigator.devicePosture?.removeEventListener('change', update);
     };
-  }, [simulation]);
+  }, []);
 
   return env;
 }

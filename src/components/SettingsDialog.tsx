@@ -149,6 +149,38 @@ export function SettingsDialog({
 
         <div className="settings-row">
           <div>
+            <div className="field-label">ตำแหน่งปุ่มเมนูและแถบฟีด (Menu Side)</div>
+            <div className="discover-desc">
+              ค่าเริ่มต้นอัตโนมัติจะย้ายปุ่มเมนูและลิ้นชักไปฝั่งขวาเมื่อพับจอ (จอนอก 5.4&quot;) เพื่อให้กดมือเดียวถนัด และอยู่ฝั่งซ้ายเมื่อกางจอ
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เลือกตำแหน่งปุ่มเมนู">
+            <button
+              type="button"
+              aria-pressed={readerSettings.menuSide === 'auto'}
+              onClick={() => onUpdateReaderSettings({ menuSide: 'auto' })}
+            >
+              อัตโนมัติ
+            </button>
+            <button
+              type="button"
+              aria-pressed={readerSettings.menuSide === 'right'}
+              onClick={() => onUpdateReaderSettings({ menuSide: 'right' })}
+            >
+              ฝั่งขวา
+            </button>
+            <button
+              type="button"
+              aria-pressed={readerSettings.menuSide === 'left'}
+              onClick={() => onUpdateReaderSettings({ menuSide: 'left' })}
+            >
+              ฝั่งซ้าย
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
             <div className="field-label">อ่านอัตโนมัติเมื่อเลื่อนผ่าน (Mark as Read on Scroll)</div>
             <div className="discover-desc">
               เก็บสถานะอ่านแล้วทันทีเมื่อสกอลล์ผ่านข่าว ทั้งในแบบ Feedly และหน้าหนังสือพิมพ์

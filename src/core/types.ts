@@ -55,6 +55,7 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 export type AppThemeStyle = 'editorial' | 'newspaper';
 export type AppLayoutMode = 'feedly' | 'newspaper';
 export type PhotoStyle = 'color' | 'halftone';
+export type MenuSidePreference = 'auto' | 'right' | 'left';
 export type ReaderPaper = 'default' | 'sepia';
 export type ReaderFont = 'sans' | 'serif';
 export type FeedDensity = 'magazine' | 'compact';
@@ -69,14 +70,8 @@ export interface ReaderSettings {
   layoutMode: AppLayoutMode;
   photoStyle: PhotoStyle;
   autoMarkReadOnScroll: boolean;
+  menuSide: MenuSidePreference;
 }
-
-export type DuoSimulationMode =
-  | 'auto'
-  | 'duo-outer' // 382x618 portrait outer display (5.4")
-  | 'duo-inner-landscape' // 951x620 unfolded book split (7.6" with hinge)
-  | 'duo-inner-portrait' // 669x902 unfolded portrait (7.6")
-  | 'duo-split-view'; // 385x609 iOS Split View half window
 
 export interface DuoEnvironment {
   mode: 'compact' | 'dual-pane' | 'desktop';
@@ -84,5 +79,4 @@ export interface DuoEnvironment {
   horizontalSegments: number;
   verticalSegments: number;
   hingeGapPx: number;
-  simulation: DuoSimulationMode;
 }

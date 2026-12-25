@@ -38,10 +38,8 @@ interface FeedListPaneProps {
   lastUpdatedAt: string | null;
   duoEnv: DuoEnvironment;
   showMenuButton: boolean;
-  showPreviewToggle: boolean;
-  isPreviewBarOpen: boolean;
+  menuSide: 'left' | 'right';
   onOpenDrawer: () => void;
-  onTogglePreviewBar: () => void;
   onSwitchToNewspaper: () => void;
   onRefresh: () => void;
   onMarkAllRead: () => void;
@@ -69,10 +67,8 @@ export function FeedListPane({
   lastUpdatedAt,
   duoEnv,
   showMenuButton,
-  showPreviewToggle,
-  isPreviewBarOpen,
+  menuSide,
   onOpenDrawer,
-  onTogglePreviewBar,
   onSwitchToNewspaper,
   onRefresh,
   onMarkAllRead,
@@ -102,22 +98,25 @@ export function FeedListPane({
           ? 'Duo 2 คอลัมน์'
           : null;
 
+  const menuButton = showMenuButton ? (
+    <button
+      type="button"
+      className="icon-btn"
+      id="btn-open-drawer"
+      aria-label="เปิดเมนูฟีดข่าว"
+      title="เมนูฟีดและหมวดหมู่"
+      onClick={onOpenDrawer}
+    >
+      <Menu size={20} aria-hidden="true" />
+    </button>
+  ) : null;
+
   return (
     <section className="feed-pane" aria-label="รายการข่าว">
       <header className="feed-topbar">
         <div className="feed-topbar-row">
           <div className="feed-heading-group">
-            {showMenuButton && (
-              <button
-                type="button"
-                className="icon-btn"
-                id="btn-open-drawer"
-                aria-label="เปิดเมนูฟีดข่าว"
-                onClick={onOpenDrawer}
-              >
-                <Menu size={20} aria-hidden="true" />
-              </button>
-            )}
+            {menuSide === 'left' && menuButton}
             <h1 className="feed-heading">{heading}</h1>
           </div>
 
@@ -155,19 +154,6 @@ export function FeedListPane({
             >
               <Newspaper size={18} aria-hidden="true" />
             </button>
-            {showPreviewToggle && (
-              <button
-                type="button"
-                className="icon-btn"
-                id="btn-toggle-duo-preview"
-                aria-label="จำลองหน้าจอ iPhone Duo"
-                aria-pressed={isPreviewBarOpen}
-                title="จำลองหน้าจอ iPhone Duo (จอนอก / กางจอ / Split View)"
-                onClick={onTogglePreviewBar}
-              >
-                <Columns2 size={18} aria-hidden="true" />
-              </button>
-            )}
             <button
               type="button"
               className="icon-btn"
@@ -205,6 +191,7 @@ export function FeedListPane({
                 aria-hidden="true"
               />
             </button>
+            {menuSide === 'right' && menuButton}
           </div>
         </div>
 

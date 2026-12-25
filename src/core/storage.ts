@@ -54,6 +54,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   layoutMode: 'feedly',
   photoStyle: 'halftone',
   autoMarkReadOnScroll: true,
+  menuSide: 'auto',
 };
 
 export function loadReaderSettings(): ReaderSettings {

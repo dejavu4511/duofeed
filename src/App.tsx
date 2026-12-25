@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArticleReaderPane } from './components/ArticleReaderPane';
-import { DuoPreviewBar } from './components/DuoPreviewBar';
 import { FeedListPane } from './components/FeedListPane';
 import { FeedManagerDialog } from './components/FeedManagerDialog';
 import { NewspaperView } from './components/NewspaperView';
@@ -14,13 +13,7 @@ import {
   STORAGE_KEYS,
   storage,
 } from './core/storage';
-import type {
-  Article,
-  DuoSimulationMode,
-  FeedSource,
-  ReaderSettings,
-  SmartFilter,
-} from './core/types';
+import type { Article, FeedSource, ReaderSettings, SmartFilter } from './core/types';
 import { useDuoPosture } from './hooks/useDuoPosture';
 import { useTheme } from './hooks/useTheme';
 
@@ -56,11 +49,9 @@ export function App() {
 
   const [isAddFeedOpen, setIsAddFeedOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isPreviewBarOpen, setIsPreviewBarOpen] = useState(false);
-  const [simulationMode, setSimulationMode] = useState<DuoSimulationMode>('auto');
 
   const drawerRef = useRef<HTMLDialogElement>(null);
-  const duoEnv = useDuoPosture(simulationMode);
+  const duoEnv = useDuoPosture();
 
   // Persist user data via swappable storage adapter
   useEffect(() => {
@@ -468,27 +459,38 @@ export function App() {
   const showReaderOverlay = duoEnv.mode === 'compact' && compactView === 'reader';
   const showInlineReader = duoEnv.mode !== 'compact';
   const hasVisibleHinge = duoEnv.horizontalSegments >= 2;
-  const isSimulated = simulationMode !== 'auto';
   const effectiveThemeStyle = isNewspaperLayout ? 'newspaper' : readerSettings.themeStyle;
+  const effectiveMenuSide: 'left' | 'right' =
+    readerSettings.menuSide === 'auto'
+      ? duoEnv.mode === 'compact'
+        ? 'right'
+        : 'left'
+      : readerSettings.menuSide;
   const scrollResetKey = `${selection.kind}:${
     'folder' in selection ? selection.folder : 'feedId' in selection ? selection.feedId : ''
   }:${smartFilter}:${readerSettings.layoutMode}`;
 
-  return (
-    <div
-      className="app-stage"
-      data-sim-active={isSimulated}
-      data-theme-style={effectiveThemeStyle}
-    >
-      {isPreviewBarOpen && (
-        <DuoPreviewBar
-          mode={simulationMode}
-          onChangeMode={setSimulationMode}
-          onClose={() => setIsPreviewBarOpen(false)}
+  const desktopSidebar =
+    duoEnv.mode === 'desktop' ? (
+      <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
+        <SidebarContent
+          feeds={feeds}
+          selection={selection}
+          onSelect={handleSelectSidebar}
+          totalUnread={totalUnread}
+          savedCount={savedCount}
+          unreadByFeed={unreadByFeed}
+          unreadByFolder={unreadByFolder}
+          onOpenAddFeed={() => setIsAddFeedOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onRemoveFeed={handleRemoveFeed}
         />
-      )}
+      </aside>
+    ) : null;
 
-      <div className="device-frame" data-sim={simulationMode}>
+  return (
+    <div className="app-stage" data-theme-style={effectiveThemeStyle}>
+      <div className="device-frame">
         {isNewspaperLayout ? (
           <NewspaperView
             feeds={feeds}
@@ -518,12 +520,11 @@ export function App() {
             readerSettings={readerSettings}
             onUpdateSettings={handleUpdateReaderSettings}
             duoEnv={duoEnv}
+            menuSide={effectiveMenuSide}
             isLoading={isLoading}
-            isPreviewBarOpen={isPreviewBarOpen}
             onOpenDrawer={openDrawer}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onOpenAddFeed={() => setIsAddFeedOpen(true)}
-            onTogglePreviewBar={() => setIsPreviewBarOpen((v) => !v)}
             onRefresh={() => void loadAllFeeds(feeds, true)}
           />
         ) : (
@@ -531,24 +532,9 @@ export function App() {
             className="duofeed-shell"
             data-layout={duoEnv.mode}
             data-hinge={hasVisibleHinge}
-            data-sim={simulationMode}
+            data-menu-side={effectiveMenuSide}
           >
-            {duoEnv.mode === 'desktop' && (
-              <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
-                <SidebarContent
-                  feeds={feeds}
-                  selection={selection}
-                  onSelect={handleSelectSidebar}
-                  totalUnread={totalUnread}
-                  savedCount={savedCount}
-                  unreadByFeed={unreadByFeed}
-                  unreadByFolder={unreadByFolder}
-                  onOpenAddFeed={() => setIsAddFeedOpen(true)}
-                  onOpenSettings={() => setIsSettingsOpen(true)}
-                  onRemoveFeed={handleRemoveFeed}
-                />
-              </aside>
-            )}
+            {effectiveMenuSide === 'left' && desktopSidebar}
 
             <FeedListPane
               heading={currentHeading}
@@ -584,10 +570,8 @@ export function App() {
               lastUpdatedAt={lastUpdatedAt}
               duoEnv={duoEnv}
               showMenuButton={duoEnv.mode !== 'desktop'}
-              showPreviewToggle={true}
-              isPreviewBarOpen={isPreviewBarOpen}
+              menuSide={effectiveMenuSide}
               onOpenDrawer={openDrawer}
-              onTogglePreviewBar={() => setIsPreviewBarOpen((v) => !v)}
               onSwitchToNewspaper={() => {
                 setPaperStoryId(null);
                 setSessionAutoReadIds(new Set());
@@ -635,6 +619,8 @@ export function App() {
               />
             )}
 
+            {effectiveMenuSide === 'right' && desktopSidebar}
+
             {showReaderOverlay && (
               <div className="pushed-sheet-backdrop" role="presentation">
                 <ArticleReaderPane
@@ -674,6 +660,7 @@ export function App() {
           ref={drawerRef}
           id="drawer-sidebar"
           className="drawer-dialog"
+          data-side={effectiveMenuSide}
           aria-label="เมนูฟีดและหมวดหมู่ข่าว"
         >
           <SidebarContent

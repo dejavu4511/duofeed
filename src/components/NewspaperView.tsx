@@ -7,7 +7,6 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronUp,
-  Columns2,
   ExternalLink,
   Eye,
   EyeOff,
@@ -54,12 +53,11 @@ interface NewspaperViewProps {
   readerSettings: ReaderSettings;
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
   duoEnv: DuoEnvironment;
+  menuSide: 'left' | 'right';
   isLoading: boolean;
-  isPreviewBarOpen: boolean;
   onOpenDrawer: () => void;
   onOpenSettings: () => void;
   onOpenAddFeed: () => void;
-  onTogglePreviewBar: () => void;
   onRefresh: () => void;
 }
 
@@ -96,12 +94,11 @@ export function NewspaperView({
   readerSettings,
   onUpdateSettings,
   duoEnv,
+  menuSide,
   isLoading,
-  isPreviewBarOpen,
   onOpenDrawer,
   onOpenSettings,
   onOpenAddFeed,
-  onTogglePreviewBar,
   onRefresh,
 }: NewspaperViewProps) {
   const storySheetRef = useRef<HTMLDivElement>(null);
@@ -425,16 +422,18 @@ export function NewspaperView({
       <header className="paper-masthead">
         <div className="paper-masthead-top">
           <div className="paper-masthead-controls">
-            <button
-              type="button"
-              className="icon-btn"
-              id="btn-open-drawer"
-              aria-label="เปิดแหล่งข่าวและฟีด"
-              title="แหล่งข่าว & โฟลเดอร์"
-              onClick={onOpenDrawer}
-            >
-              <Menu size={19} aria-hidden="true" />
-            </button>
+            {menuSide === 'left' && (
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-open-drawer"
+                aria-label="เปิดแหล่งข่าวและฟีด"
+                title="แหล่งข่าว & โฟลเดอร์"
+                onClick={onOpenDrawer}
+              >
+                <Menu size={19} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="paper-mode-switch"
@@ -505,17 +504,6 @@ export function NewspaperView({
             <button
               type="button"
               className="icon-btn"
-              id="btn-toggle-duo-preview"
-              aria-label="จำลองหน้าจอ iPhone Duo"
-              aria-pressed={isPreviewBarOpen}
-              title="พรีวิวหน้าจอ iPhone Duo"
-              onClick={onTogglePreviewBar}
-            >
-              <Columns2 size={17} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
               id="btn-refresh-feeds"
               aria-label="พิมพ์ฉบับใหม่ล่าสุด"
               title="อัปเดตฉบับล่าสุด"
@@ -534,6 +522,18 @@ export function NewspaperView({
             >
               <Settings size={17} aria-hidden="true" />
             </button>
+            {menuSide === 'right' && (
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-open-drawer"
+                aria-label="เปิดแหล่งข่าวและฟีด"
+                title="แหล่งข่าว & โฟลเดอร์"
+                onClick={onOpenDrawer}
+              >
+                <Menu size={19} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -651,7 +651,7 @@ export function NewspaperView({
       ) : (
         /* Persistent Spread Container: keeps Front Page & Page 2 mounted underneath pushed story sheets */
         <div className="paper-spread-stage">
-          <div className="paper-spread" data-sim={duoEnv.simulation}>
+          <div className="paper-spread">
             {/* LEFT PAGE (Page 1 — Lead Front Page) */}
             <section
               className="paper-page paper-page-left"
