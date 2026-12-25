@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Download, Plus, Upload, X } from 'lucide-react';
-import { DISCOVER_CATALOG } from '../core/defaultFeeds';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Download, FolderSync, Plus, Sparkles, Upload, X } from 'lucide-react';
+import {
+  DISCOVER_CATALOG,
+  type DiscoverFeedItem,
+  RECOMMENDED_FOLDERS,
+  reorganizeFeeds,
+} from '../core/defaultFeeds';
 import { fetchSingleFeed } from '../core/feedClient';
 import { exportToOpml, parseOpml, slugifyFeedId } from '../core/opml';
 import type { FeedSource } from '../core/types';
@@ -10,21 +15,24 @@ interface FeedManagerDialogProps {
   feeds: FeedSource[];
   onClose: () => void;
   onAddFeeds: (newFeeds: FeedSource[]) => void;
+  onReplaceFeeds: (updatedFeeds: FeedSource[]) => void;
 }
 
-type ManagerTab = 'add' | 'discover' | 'opml';
+type ManagerTab = 'discover' | 'add' | 'organize' | 'opml';
 
 export function FeedManagerDialog({
   open,
   feeds,
   onClose,
   onAddFeeds,
+  onReplaceFeeds,
 }: FeedManagerDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<ManagerTab>('add');
+  const [tab, setTab] = useState<ManagerTab>('discover');
+  const [discoverCategory, setDiscoverCategory] = useState<string>('ทั้งหมด');
   const [urlInput, setUrlInput] = useState('');
-  const [folderInput, setFolderInput] = useState('ข่าวไทย & ไอที');
+  const [folderInput, setFolderInput] = useState<string>(RECOMMENDED_FOLDERS[0]);
   const [opmlPaste, setOpmlPaste] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'error'; message: string } | null>(
@@ -32,7 +40,37 @@ export function FeedManagerDialog({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const existingUrls = new Set(feeds.map((f) => f.feedUrl.toLowerCase()));
+  const existingUrls = useMemo(
+    () => new Set(feeds.map((f) => f.feedUrl.toLowerCase().replace(/\/+$/, ''))),
+    [feeds],
+  );
+
+  const allFolderOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...RECOMMENDED_FOLDERS,
+          ...feeds.map((f) => f.folder).filter(Boolean),
+        ]),
+      ),
+    [feeds],
+  );
+
+  const filteredDiscover = useMemo(
+    () =>
+      discoverCategory === 'ทั้งหมด'
+        ? DISCOVER_CATALOG
+        : DISCOVER_CATALOG.filter((item) => item.folder === discoverCategory),
+    [discoverCategory],
+  );
+
+  const unsubscribedInCategory = useMemo(
+    () =>
+      filteredDiscover.filter(
+        (item) => !existingUrls.has(item.feedUrl.toLowerCase().replace(/\/+$/, '')),
+      ),
+    [existingUrls, filteredDiscover],
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -89,7 +127,7 @@ export function FeedManagerDialog({
 
     try {
       const normalized = await fetchSingleFeed(cleaned, true);
-      if (existingUrls.has(normalized.feedUrl.toLowerCase())) {
+      if (existingUrls.has(normalized.feedUrl.toLowerCase().replace(/\/+$/, ''))) {
         setStatus({ tone: 'info', message: `มีฟีด "${normalized.title}" อยู่ในรายการแล้ว` });
         return;
       }
@@ -98,7 +136,7 @@ export function FeedManagerDialog({
         title: normalized.title,
         feedUrl: normalized.feedUrl,
         siteUrl: normalized.siteUrl,
-        folder: folderInput.trim() || 'ทั่วไป',
+        folder: folderInput.trim() || RECOMMENDED_FOLDERS[0],
         favicon: normalized.favicon,
         description: normalized.description,
         addedAt: new Date().toISOString(),
@@ -119,23 +157,66 @@ export function FeedManagerDialog({
     }
   };
 
-  const handleSubscribeCatalog = (item: (typeof DISCOVER_CATALOG)[number]) => {
-    if (existingUrls.has(item.feedUrl.toLowerCase())) return;
+  const handleSubscribeCatalog = (item: DiscoverFeedItem) => {
+    if (existingUrls.has(item.feedUrl.toLowerCase().replace(/\/+$/, ''))) return;
     onAddFeeds([
       {
-        ...item,
         id: slugifyFeedId(item.feedUrl),
+        title: item.title,
+        feedUrl: item.feedUrl,
+        siteUrl: item.siteUrl,
+        folder: item.folder,
+        favicon: item.favicon,
+        description: item.description,
         addedAt: new Date().toISOString(),
       },
     ]);
-    setStatus({ tone: 'info', message: `เพิ่ม "${item.title}" เข้าสู่รายการของคุณแล้ว` });
+    setStatus({ tone: 'info', message: `เพิ่ม "${item.title}" เข้าหมวด ${item.folder} แล้ว` });
+  };
+
+  const handleSubscribeCategoryAll = () => {
+    if (unsubscribedInCategory.length === 0) return;
+    const additions: FeedSource[] = unsubscribedInCategory.map((item) => ({
+      id: slugifyFeedId(item.feedUrl),
+      title: item.title,
+      feedUrl: item.feedUrl,
+      siteUrl: item.siteUrl,
+      folder: item.folder,
+      favicon: item.favicon,
+      description: item.description,
+      addedAt: new Date().toISOString(),
+    }));
+    onAddFeeds(additions);
+    setStatus({
+      tone: 'info',
+      message: `ติดตามฟีดแนะนำเพิ่มอีก ${additions.length} แหล่งในหมวด "${discoverCategory}" แล้ว`,
+    });
+  };
+
+  const handleAutoReorganize = () => {
+    const { feeds: updated, movedCount } = reorganizeFeeds(feeds);
+    onReplaceFeeds(updated);
+    setStatus({
+      tone: 'info',
+      message:
+        movedCount > 0
+          ? `จัดกลุ่มใหม่เรียบร้อย ย้ายฟีดเข้าหมวดที่เหมาะสมแล้ว ${movedCount} แหล่ง`
+          : 'ฟีดทั้งหมดของคุณอยู่ในหมวดที่เหมาะสมเรียบร้อยแล้ว',
+    });
+  };
+
+  const handleChangeFeedFolder = (feedId: string, nextFolder: string) => {
+    const updated = feeds.map((f) => (f.id === feedId ? { ...f, folder: nextFolder } : f));
+    onReplaceFeeds(updated);
   };
 
   const importOpmlContent = (text: string, sourceLabel: string) => {
     setStatus(null);
     try {
       const parsed = parseOpml(text);
-      const fresh = parsed.filter((f) => !existingUrls.has(f.feedUrl.toLowerCase()));
+      const fresh = parsed.filter(
+        (f) => !existingUrls.has(f.feedUrl.toLowerCase().replace(/\/+$/, '')),
+      );
       if (fresh.length === 0) {
         setStatus({
           tone: 'info',
@@ -227,18 +308,6 @@ export function FeedManagerDialog({
           type="button"
           role="tab"
           className="modal-tab"
-          aria-selected={tab === 'add'}
-          onClick={() => {
-            setTab('add');
-            setStatus(null);
-          }}
-        >
-          เพิ่มด้วย URL
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="modal-tab"
           aria-selected={tab === 'discover'}
           onClick={() => {
             setTab('discover');
@@ -251,13 +320,37 @@ export function FeedManagerDialog({
           type="button"
           role="tab"
           className="modal-tab"
+          aria-selected={tab === 'organize'}
+          onClick={() => {
+            setTab('organize');
+            setStatus(null);
+          }}
+        >
+          จัดกลุ่ม ({feeds.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="modal-tab"
+          aria-selected={tab === 'add'}
+          onClick={() => {
+            setTab('add');
+            setStatus(null);
+          }}
+        >
+          เพิ่ม URL
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="modal-tab"
           aria-selected={tab === 'opml'}
           onClick={() => {
             setTab('opml');
             setStatus(null);
           }}
         >
-          นำเข้า / ส่งออก OPML
+          OPML
         </button>
       </div>
 
@@ -268,8 +361,165 @@ export function FeedManagerDialog({
           </div>
         )}
 
+        {tab === 'discover' && (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {['ทั้งหมด', ...RECOMMENDED_FOLDERS].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className="duo-pill"
+                  aria-pressed={discoverCategory === cat}
+                  onClick={() => setDiscoverCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {unsubscribedInCategory.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  fontSize: '0.82rem',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <span>
+                  ฟีดยอดนิยมที่ตรวจสอบแล้ว ({filteredDiscover.length} แหล่ง)
+                </span>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  onClick={handleSubscribeCategoryAll}
+                >
+                  <Sparkles size={13} aria-hidden="true" />
+                  ติดตามทั้งหมดในหมวดนี้ (+{unsubscribedInCategory.length})
+                </button>
+              </div>
+            )}
+
+            <div className="discover-grid">
+              {filteredDiscover.map((item) => {
+                const added = existingUrls.has(item.feedUrl.toLowerCase().replace(/\/+$/, ''));
+                return (
+                  <div className="discover-item" key={item.feedUrl}>
+                    <div className="discover-info">
+                      {item.favicon && (
+                        <img
+                          src={item.favicon}
+                          alt=""
+                          className="nav-favicon"
+                          style={{ width: 24, height: 24 }}
+                        />
+                      )}
+                      <div>
+                        <div
+                          className="discover-title"
+                          style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
+                        >
+                          <span>{item.title}</span>
+                          <span className="nav-count" style={{ fontSize: '0.68rem' }}>
+                            {item.lang === 'TH' ? 'ไทย' : 'EN'} · {item.folder}
+                          </span>
+                        </div>
+                        <div className="discover-desc">{item.description}</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={added ? 'secondary-btn' : 'primary-btn'}
+                      style={{ padding: '6px 12px', fontSize: '0.82rem', flexShrink: 0 }}
+                      disabled={added}
+                      onClick={() => handleSubscribeCatalog(item)}
+                    >
+                      {added ? (
+                        <>
+                          <Check size={14} aria-hidden="true" /> ติดตามแล้ว
+                        </>
+                      ) : (
+                        <>
+                          <Plus size={14} aria-hidden="true" /> ติดตาม
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {tab === 'organize' && (
+          <>
+            <div className="discover-item" style={{ background: 'var(--bg-surface-muted)' }}>
+              <div>
+                <div className="discover-title">จัดกลุ่มฟีดปัจจุบันใหม่อัตโนมัติ</div>
+                <div className="discover-desc">
+                  แยกฟีดทั้งหมดของคุณเข้าสู่ 5 หมวดหลักที่อ่านง่าย (ข่าวไทย & โลก, ธุรกิจ & การตลาด,
+                  ไอที & แกดเจ็ต, Apple & iPhone Duo, Dev, AI & วิทย์)
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btn-auto-reorganize"
+                className="primary-btn"
+                style={{ flexShrink: 0 }}
+                onClick={handleAutoReorganize}
+              >
+                <FolderSync size={16} aria-hidden="true" />
+                จัดกลุ่มอัตโนมัติ
+              </button>
+            </div>
+
+            <div className="discover-grid">
+              {feeds.map((feed) => (
+                <div className="discover-item" key={feed.id}>
+                  <div className="discover-info">
+                    {feed.favicon && (
+                      <img
+                        src={feed.favicon}
+                        alt=""
+                        className="nav-favicon"
+                        style={{ width: 20, height: 20 }}
+                      />
+                    )}
+                    <div style={{ minInlineSize: 0 }}>
+                      <div className="discover-title">{feed.title}</div>
+                      <div className="discover-desc" style={{ fontSize: '0.74rem' }}>
+                        {feed.feedUrl}
+                      </div>
+                    </div>
+                  </div>
+                  <select
+                    aria-label={`เลือกหมวดหมู่สำหรับ ${feed.title}`}
+                    className="text-input"
+                    style={{ width: 'auto', maxWidth: 185, padding: '6px 8px', fontSize: '0.8rem' }}
+                    value={feed.folder}
+                    onChange={(e) => handleChangeFeedFolder(feed.id, e.target.value)}
+                  >
+                    {allFolderOptions.map((folder) => (
+                      <option key={folder} value={folder}>
+                        {folder}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
         {tab === 'add' && (
-          <form onSubmit={handleAddByUrl} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <form
+            onSubmit={handleAddByUrl}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+          >
             <div className="field-group">
               <label htmlFor="rss-url-input" className="field-label">
                 ลิงก์เว็บไซต์หรือลิงก์ RSS / Atom Feed
@@ -302,10 +552,9 @@ export function FeedManagerDialog({
                 onChange={(e) => setFolderInput(e.target.value)}
               />
               <datalist id="folder-suggestions">
-                <option value="ข่าวไทย & ไอที" />
-                <option value="Apple & เทคโนโลยี" />
-                <option value="Dev & Web" />
-                <option value="ธุรกิจ & เศรษฐกิจ" />
+                {RECOMMENDED_FOLDERS.map((folder) => (
+                  <option key={folder} value={folder} />
+                ))}
               </datalist>
             </div>
 
@@ -314,49 +563,6 @@ export function FeedManagerDialog({
               {isSubmitting ? 'กำลังตรวจสอบและเพิ่มฟีด...' : 'เพิ่มฟีดข่าว'}
             </button>
           </form>
-        )}
-
-        {tab === 'discover' && (
-          <div className="discover-grid">
-            {DISCOVER_CATALOG.map((item) => {
-              const added = existingUrls.has(item.feedUrl.toLowerCase());
-              return (
-                <div className="discover-item" key={item.feedUrl}>
-                  <div className="discover-info">
-                    {item.favicon && (
-                      <img
-                        src={item.favicon}
-                        alt=""
-                        className="nav-favicon"
-                        style={{ width: 24, height: 24 }}
-                      />
-                    )}
-                    <div>
-                      <div className="discover-title">{item.title}</div>
-                      <div className="discover-desc">{item.description}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={added ? 'secondary-btn' : 'primary-btn'}
-                    style={{ padding: '6px 12px', fontSize: '0.82rem', flexShrink: 0 }}
-                    disabled={added}
-                    onClick={() => handleSubscribeCatalog(item)}
-                  >
-                    {added ? (
-                      <>
-                        <Check size={14} aria-hidden="true" /> ติดตามแล้ว
-                      </>
-                    ) : (
-                      <>
-                        <Plus size={14} aria-hidden="true" /> ติดตาม
-                      </>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
         )}
 
         {tab === 'opml' && (

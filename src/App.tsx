@@ -355,10 +355,23 @@ export function App() {
 
   const handleAddFeeds = useCallback((newFeeds: FeedSource[]) => {
     setFeeds((prev) => {
-      const existing = new Set(prev.map((f) => f.feedUrl.toLowerCase()));
-      const additions = newFeeds.filter((f) => !existing.has(f.feedUrl.toLowerCase()));
+      const existing = new Set(prev.map((f) => f.feedUrl.toLowerCase().replace(/\/+$/, '')));
+      const additions = newFeeds.filter(
+        (f) => !existing.has(f.feedUrl.toLowerCase().replace(/\/+$/, '')),
+      );
       return [...prev, ...additions];
     });
+  }, []);
+
+  const handleReplaceFeeds = useCallback((updatedFeeds: FeedSource[]) => {
+    setFeeds(updatedFeeds);
+    const folderById = new Map(updatedFeeds.map((f) => [f.id, f.folder]));
+    setArticles((prev) =>
+      prev.map((art) => {
+        const nextFolder = folderById.get(art.feedId);
+        return nextFolder && nextFolder !== art.folder ? { ...art, folder: nextFolder } : art;
+      }),
+    );
   }, []);
 
   const handleRemoveFeed = useCallback(
@@ -651,6 +664,7 @@ export function App() {
         feeds={feeds}
         onClose={() => setIsAddFeedOpen(false)}
         onAddFeeds={handleAddFeeds}
+        onReplaceFeeds={handleReplaceFeeds}
       />
 
       <SettingsDialog
