@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 interface UseScrollMarkReadOptions {
   containerRef: RefObject<HTMLElement | null>;
@@ -12,9 +12,12 @@ interface UseScrollMarkReadOptions {
 }
 
 /**
- * Feedly-style "mark as read on scroll" hook.
- * Only triggers when the user actively scrolls downward and an item's bottom edge
- * passes above the scroll viewport's top edge (never fires on initial render or upward scroll).
+ * Feedly-style "mark as read on scroll" hook with tab-switch safety:
+ * 1. Resets scroll position cleanly to the top whenever `resetKey` (section/folder/filter) changes,
+ *    preventing inherited scroll offsets from falsely marking unseen top stories as read.
+ * 2. Suppresses auto-marking briefly during tab/layout transitions.
+ * 3. Only marks an article when it was actually seen in the viewport OR genuinely crossed
+ *    from below `prevScrollTop` to above the top edge during an active downward scroll.
  */
 export function useScrollMarkRead({
   containerRef,
@@ -28,6 +31,8 @@ export function useScrollMarkRead({
   const readIdsRef = useRef(readIds);
   const onMarkReadRef = useRef(onMarkRead);
   const lastScrollTopRef = useRef(0);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const suppressUntilRef = useRef(0);
 
   useEffect(() => {
     readIdsRef.current = readIds;
@@ -37,9 +42,43 @@ export function useScrollMarkRead({
     onMarkReadRef.current = onMarkRead;
   }, [onMarkRead]);
 
-  useEffect(() => {
-    lastScrollTopRef.current = containerRef.current?.scrollTop ?? 0;
-  }, [containerRef, resetKey]);
+  // Reset scroll to top before paint whenever switching tabs, sections, folders, or filters
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    seenIdsRef.current.clear();
+    lastScrollTopRef.current = 0;
+    suppressUntilRef.current = performance.now() + 260;
+
+    if (!container) return;
+
+    container.scrollTop = 0;
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (!container) return;
+      if (container.scrollTop !== 0) {
+        container.scrollTop = 0;
+      }
+      lastScrollTopRef.current = container.scrollTop;
+
+      // Record initially visible articles on the newly opened tab as seen
+      const containerRect = container.getBoundingClientRect();
+      const nodes = container.querySelectorAll<HTMLElement>(itemSelector);
+      for (const el of nodes) {
+        const id = el.dataset.articleId;
+        if (!id) continue;
+        const rect = el.getBoundingClientRect();
+        if (
+          rect.height > 0 &&
+          rect.top < containerRect.bottom &&
+          rect.bottom > containerRect.top
+        ) {
+          seenIdsRef.current.add(id);
+        }
+      }
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [containerRef, itemSelector, resetKey]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -50,24 +89,47 @@ export function useScrollMarkRead({
     const scanPassedItems = () => {
       rafId = 0;
       const currentTop = container.scrollTop;
-      const isScrollingDown = currentTop > lastScrollTopRef.current;
+      const prevTop = lastScrollTopRef.current;
+      const isScrollingDown = currentTop > prevTop;
       lastScrollTopRef.current = currentTop;
 
+      const containerRect = container.getBoundingClientRect();
+      const nodes = container.querySelectorAll<HTMLElement>(itemSelector);
+
+      // Always record items currently visible in viewport
+      for (const el of nodes) {
+        const id = el.dataset.articleId;
+        if (!id) continue;
+        const rect = el.getBoundingClientRect();
+        if (
+          rect.height > 0 &&
+          rect.top < containerRect.bottom &&
+          rect.bottom > containerRect.top
+        ) {
+          seenIdsRef.current.add(id);
+        }
+      }
+
+      if (performance.now() < suppressUntilRef.current) return;
       if (!isScrollingDown || currentTop < 16) return;
 
-      const containerRect = container.getBoundingClientRect();
       const cutoffY = containerRect.top + thresholdPx;
-      const nodes = container.querySelectorAll<HTMLElement>(itemSelector);
       const passed: string[] = [];
 
       for (const el of nodes) {
         const id = el.dataset.articleId;
         if (!id || readIdsRef.current.has(id)) continue;
         const rect = el.getBoundingClientRect();
-        // Skip hidden/zero-height elements
         if (rect.height === 0) continue;
+
         if (rect.bottom <= cutoffY) {
-          passed.push(id);
+          // Only mark as read if the user actually saw it OR actively scrolled across it
+          // (its bottom in scroll-content coordinates was below prevTop before this scroll).
+          const elBottomInContent = rect.bottom - containerRect.top + currentTop;
+          const wasCrossedByThisScroll = elBottomInContent > prevTop + thresholdPx;
+          if (seenIdsRef.current.has(id) || wasCrossedByThisScroll) {
+            passed.push(id);
+          }
         }
       }
 

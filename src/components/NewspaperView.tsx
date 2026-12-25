@@ -150,7 +150,7 @@ export function NewspaperView({
     enabled: readerSettings.autoMarkReadOnScroll && !isCompact && !selectedArticle,
     readIds,
     onMarkRead: onMarkReadBatch,
-    resetKey: `${scrollResetKey}:right`,
+    resetKey: `${scrollResetKey}:right:${selectedArticle ? 'story' : 'spread'}`,
   });
 
   // Partition articles into broadsheet editorial slots
