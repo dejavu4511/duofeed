@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   Bookmark,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   Circle,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, ReaderSettings } from '../core/types';
+import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { safeRenderArticleHtml } from '../utils/sanitize';
 
 interface ArticleReaderPaneProps {
@@ -47,8 +50,17 @@ export function ArticleReaderPane({
   onToggleSave,
   onUpdateSettings,
 }: ArticleReaderPaneProps) {
+  const sheetRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const gesture = usePushBackGesture({
+    sheetRef,
+    scrollRef,
+    enabled: isCompact && Boolean(article),
+    onBack,
+    reattachKey: `${article?.id ?? ''}:${isCompact}`,
+  });
 
   useEffect(() => {
     const container = contentRef.current;
@@ -87,8 +99,45 @@ export function ArticleReaderPane({
   const showHero =
     Boolean(article.imageUrl) && !article.contentHtml.includes(article.imageUrl || '');
 
+  const dragStyle = gesture.isDragging
+    ? {
+        transform: `translate3d(${gesture.offsetX}px, ${gesture.offsetY}px, 0)`,
+        transition: 'none',
+      }
+    : undefined;
+
   return (
-    <main className="reader-pane" data-paper={settings.paper} aria-label="หน้าอ่านข่าว">
+    <main
+      ref={sheetRef}
+      className={isCompact ? 'reader-pane pushed-sheet-pane' : 'reader-pane'}
+      data-paper={settings.paper}
+      data-dragging={gesture.isDragging}
+      style={dragStyle}
+      aria-label="หน้าอ่านข่าว"
+    >
+      {gesture.mode === 'pull-down' && (
+        <div className="pull-back-pill" data-ready={gesture.ready} role="status">
+          {gesture.ready ? (
+            <>
+              <Check size={14} aria-hidden="true" />
+              ปล่อยเพื่อกลับรายการข่าว
+            </>
+          ) : (
+            <>
+              <ArrowDown size={14} aria-hidden="true" />
+              ดึงลงเพื่อกลับรายการข่าว
+            </>
+          )}
+        </div>
+      )}
+
+      {gesture.mode === 'swipe-right' && (
+        <div className="swipe-edge-pill" data-ready={gesture.ready} aria-hidden="true">
+          <ArrowLeft size={15} />
+          {gesture.ready ? 'ปล่อยเพื่อย้อนกลับ' : 'ปัดขวาเพื่อย้อนกลับ'}
+        </div>
+      )}
+
       <header className="reader-toolbar">
         <div className="reader-toolbar-group">
           {isCompact && (

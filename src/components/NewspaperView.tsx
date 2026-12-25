@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   Bookmark,
   Check,
@@ -28,6 +29,7 @@ import type {
   ReaderSettings,
   SmartFilter,
 } from '../core/types';
+import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
 import type { ActiveSelection } from './SidebarContent';
@@ -102,10 +104,11 @@ export function NewspaperView({
   onTogglePreviewBar,
   onRefresh,
 }: NewspaperViewProps) {
+  const storySheetRef = useRef<HTMLDivElement>(null);
   const storyBodyRef = useRef<HTMLDivElement>(null);
   const storyScrollRef = useRef<HTMLDivElement>(null);
   const leftPageRef = useRef<HTMLElement>(null);
-  const rightPageRef = useRef<HTMLElement>(null);
+  const rightPageRef = useRef<HTMLDivElement>(null);
 
   const folders = useMemo(
     () => Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป'))),
@@ -113,6 +116,14 @@ export function NewspaperView({
   );
 
   const dateLine = useMemo(() => formatThaiNewspaperDate(), []);
+
+  const storyGesture = usePushBackGesture({
+    sheetRef: storySheetRef,
+    scrollRef: storyScrollRef,
+    enabled: Boolean(selectedArticle),
+    onBack: onCloseArticle,
+    reattachKey: `${selectedArticle?.id ?? ''}:${duoEnv.mode === 'compact'}`,
+  });
 
   useEffect(() => {
     const container = storyBodyRef.current;
@@ -137,6 +148,8 @@ export function NewspaperView({
     : -1;
 
   // Track scroll-past reading on BOTH Left Page and Right Page independently!
+  // Reset keys depend ONLY on section/filter switches (NOT selectedArticle) so closing a story
+  // preserves exact scroll position on both Left Page and Right Page.
   useScrollMarkRead({
     containerRef: leftPageRef,
     enabled: readerSettings.autoMarkReadOnScroll && !(isCompact && Boolean(selectedArticle)),
@@ -150,7 +163,7 @@ export function NewspaperView({
     enabled: readerSettings.autoMarkReadOnScroll && !isCompact && !selectedArticle,
     readIds,
     onMarkRead: onMarkReadBatch,
-    resetKey: `${scrollResetKey}:right:${selectedArticle ? 'story' : 'spread'}`,
+    resetKey: `${scrollResetKey}:right`,
   });
 
   // Partition articles into broadsheet editorial slots
@@ -191,8 +204,45 @@ export function NewspaperView({
     const showHero =
       Boolean(story.imageUrl) && !story.contentHtml.includes(story.imageUrl || '');
 
+    const dragStyle = storyGesture.isDragging
+      ? {
+          transform: `translate3d(${storyGesture.offsetX}px, ${storyGesture.offsetY}px, 0)`,
+          transition: 'none',
+        }
+      : undefined;
+
     return (
-      <div className="paper-story-sheet" ref={storyScrollRef}>
+      <div
+        className="paper-pushed-sheet pushed-sheet-pane"
+        ref={storySheetRef}
+        data-dragging={storyGesture.isDragging}
+        style={dragStyle}
+      >
+        {storyGesture.mode === 'pull-down' && (
+          <div className="pull-back-pill" data-ready={storyGesture.ready} role="status">
+            {storyGesture.ready ? (
+              <>
+                <Check size={14} aria-hidden="true" />
+                {compactMode ? 'ปล่อยเพื่อกลับหน้าหนึ่ง' : 'ปล่อยเพื่อกลับหน้าสอง'}
+              </>
+            ) : (
+              <>
+                <ArrowDown size={14} aria-hidden="true" />
+                {compactMode ? 'ดึงลงเพื่อกลับหน้าหนึ่ง' : 'ดึงลงเพื่อกลับหน้าสอง'}
+              </>
+            )}
+          </div>
+        )}
+
+        {storyGesture.mode === 'swipe-right' && (
+          <div className="swipe-edge-pill" data-ready={storyGesture.ready} aria-hidden="true">
+            <ArrowLeft size={15} />
+            {storyGesture.ready ? 'ปล่อยเพื่อย้อนกลับ' : 'ปัดขวาเพื่อย้อนกลับ'}
+          </div>
+        )}
+
+        <div className="paper-story-scroll" ref={storyScrollRef}>
+          <div className="paper-story-sheet">
         <div className="paper-story-bar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <button
@@ -358,6 +408,8 @@ export function NewspaperView({
             </a>
           </div>
         </article>
+          </div>
+        </div>
       </div>
     );
   };
@@ -596,167 +648,161 @@ export function NewspaperView({
             </button>
           )}
         </div>
-      ) : isCompact && selectedArticle ? (
-        /* Compact 5.4" Duo Outer Display: Full Printed Story Sheet */
-        <div className="paper-compact-reader">{renderPrintedStory(selectedArticle, true)}</div>
       ) : (
-        /* Spread Grid: 2 Pages + Fold Crease on Duo Unfolded / Desktop, 1 Page on 5.4" Outer */
-        <div className="paper-spread" data-sim={duoEnv.simulation}>
-          {/* LEFT PAGE (Page 1 — Lead Front Page) */}
-          <section
-            className="paper-page paper-page-left"
-            ref={leftPageRef}
-            aria-label="หน้าซ้าย หนังสือพิมพ์หน้าหนึ่ง"
-          >
-            {leadStory && (
-              <article
-                className="paper-lead-card"
-                data-article-id={leadStory.id}
-                data-selected={selectedArticle?.id === leadStory.id}
-                data-read={readIds.has(leadStory.id)}
-              >
-                <button
-                  type="button"
-                  className="paper-card-btn"
-                  onClick={() => onSelectArticle(leadStory)}
+        /* Persistent Spread Container: keeps Front Page & Page 2 mounted underneath pushed story sheets */
+        <div className="paper-spread-stage">
+          <div className="paper-spread" data-sim={duoEnv.simulation}>
+            {/* LEFT PAGE (Page 1 — Lead Front Page) */}
+            <section
+              className="paper-page paper-page-left"
+              ref={leftPageRef}
+              aria-label="หน้าซ้าย หนังสือพิมพ์หน้าหนึ่ง"
+            >
+              {leadStory && (
+                <article
+                  className="paper-lead-card"
+                  data-article-id={leadStory.id}
+                  data-selected={selectedArticle?.id === leadStory.id}
+                  data-read={readIds.has(leadStory.id)}
                 >
-                  <div className="paper-kicker">
-                    <span>พาดหัวหลัก</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{leadStory.feedTitle}</span>
-                    {readIds.has(leadStory.id) && (
-                      <span className="paper-read-tick">✓ อ่านแล้ว</span>
-                    )}
-                  </div>
-                  <h2 className="paper-lead-headline">{leadStory.title}</h2>
-                  {leadStory.imageUrl && (
-                    <figure className="paper-figure" data-photo={readerSettings.photoStyle}>
-                      <img
-                        src={leadStory.imageUrl}
-                        alt=""
-                        className="paper-photo paper-lead-photo"
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    </figure>
-                  )}
-                  <p className="paper-lead-deck">{leadStory.summary}</p>
-                  <div className="paper-meta-line">
-                    <span>{leadStory.author}</span>
-                    <span aria-hidden="true">·</span>
-                    <time dateTime={leadStory.publishedAt}>
-                      {formatRelativeTimeThai(leadStory.publishedAt)}
-                    </time>
-                  </div>
-                </button>
-              </article>
-            )}
-
-            {subLeadStories.length > 0 && (
-              <div className="paper-sub-columns">
-                {subLeadStories.map((story) => (
-                  <article
-                    key={story.id}
-                    className="paper-col-card"
-                    data-article-id={story.id}
-                    data-selected={selectedArticle?.id === story.id}
-                    data-read={readIds.has(story.id)}
+                  <button
+                    type="button"
+                    className="paper-card-btn"
+                    onClick={() => onSelectArticle(leadStory)}
                   >
+                    <div className="paper-kicker">
+                      <span>พาดหัวหลัก</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{leadStory.feedTitle}</span>
+                      {readIds.has(leadStory.id) && (
+                        <span className="paper-read-tick">✓ อ่านแล้ว</span>
+                      )}
+                    </div>
+                    <h2 className="paper-lead-headline">{leadStory.title}</h2>
+                    {leadStory.imageUrl && (
+                      <figure className="paper-figure" data-photo={readerSettings.photoStyle}>
+                        <img
+                          src={leadStory.imageUrl}
+                          alt=""
+                          className="paper-photo paper-lead-photo"
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                        />
+                      </figure>
+                    )}
+                    <p className="paper-lead-deck">{leadStory.summary}</p>
+                    <div className="paper-meta-line">
+                      <span>{leadStory.author}</span>
+                      <span aria-hidden="true">·</span>
+                      <time dateTime={leadStory.publishedAt}>
+                        {formatRelativeTimeThai(leadStory.publishedAt)}
+                      </time>
+                    </div>
+                  </button>
+                </article>
+              )}
+
+              {subLeadStories.length > 0 && (
+                <div className="paper-sub-columns">
+                  {subLeadStories.map((story) => (
+                    <article
+                      key={story.id}
+                      className="paper-col-card"
+                      data-article-id={story.id}
+                      data-selected={selectedArticle?.id === story.id}
+                      data-read={readIds.has(story.id)}
+                    >
+                      <button
+                        type="button"
+                        className="paper-card-btn"
+                        onClick={() => onSelectArticle(story)}
+                      >
+                        <div className="paper-kicker">
+                          <span>{story.feedTitle}</span>
+                          {readIds.has(story.id) && <span className="paper-read-tick">✓</span>}
+                        </div>
+                        <h3 className="paper-sub-headline">{story.title}</h3>
+                        <p className="paper-col-summary">{story.summary}</p>
+                        <div className="paper-meta-line">
+                          <time dateTime={story.publishedAt}>
+                            {formatRelativeTimeThai(story.publishedAt)}
+                          </time>
+                        </div>
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              {/* On Compact 5.4" outer display, show the rest of the paper cleanly below */}
+              {(isCompact ? articles.slice(3, 24) : leftExtraStories).length > 0 && (
+                <div className="paper-dispatch-block">
+                  <div className="paper-block-label">
+                    {isCompact ? 'ข่าวอื่นในฉบับ' : 'คอลัมน์เพิ่มเติมหน้าหนึ่ง'}
+                  </div>
+                  {(isCompact ? articles.slice(3, 24) : leftExtraStories).map((story) => (
                     <button
+                      key={story.id}
                       type="button"
-                      className="paper-card-btn"
+                      className="paper-brief-row"
+                      data-article-id={story.id}
+                      data-selected={selectedArticle?.id === story.id}
+                      data-read={readIds.has(story.id)}
                       onClick={() => onSelectArticle(story)}
                     >
-                      <div className="paper-kicker">
-                        <span>{story.feedTitle}</span>
-                        {readIds.has(story.id) && <span className="paper-read-tick">✓</span>}
-                      </div>
-                      <h3 className="paper-sub-headline">{story.title}</h3>
-                      <p className="paper-col-summary">{story.summary}</p>
-                      <div className="paper-meta-line">
-                        <time dateTime={story.publishedAt}>
+                      <div className="paper-brief-top">
+                        <span className="paper-brief-source">{story.feedTitle}</span>
+                        <span className="paper-brief-time">
+                          {readIds.has(story.id) ? '✓ ' : ''}
                           {formatRelativeTimeThai(story.publishedAt)}
-                        </time>
+                        </span>
                       </div>
+                      <div className="paper-brief-title">{story.title}</div>
                     </button>
-                  </article>
-                ))}
-              </div>
-            )}
-
-            {/* On Compact 5.4" outer display, show the rest of the paper cleanly below */}
-            {(isCompact ? articles.slice(3, 24) : leftExtraStories).length > 0 && (
-              <div className="paper-dispatch-block">
-                <div className="paper-block-label">
-                  {isCompact ? 'ข่าวอื่นในฉบับ' : 'คอลัมน์เพิ่มเติมหน้าหนึ่ง'}
+                  ))}
                 </div>
-                {(isCompact ? articles.slice(3, 24) : leftExtraStories).map((story) => (
+              )}
+
+              {/* Editorial Page-End Stamp for Left Page */}
+              <div className="paper-page-stamp">
+                {leftUnreadIds.length > 0 ? (
                   <button
-                    key={story.id}
                     type="button"
-                    className="paper-brief-row"
-                    data-article-id={story.id}
-                    data-selected={selectedArticle?.id === story.id}
-                    data-read={readIds.has(story.id)}
-                    onClick={() => onSelectArticle(story)}
+                    className="paper-stamp-btn"
+                    id="btn-stamp-left-page"
+                    onClick={() => onMarkReadBatch(leftUnreadIds)}
                   >
-                    <div className="paper-brief-top">
-                      <span className="paper-brief-source">{story.feedTitle}</span>
-                      <span className="paper-brief-time">
-                        {readIds.has(story.id) ? '✓ ' : ''}
-                        {formatRelativeTimeThai(story.publishedAt)}
-                      </span>
-                    </div>
-                    <div className="paper-brief-title">{story.title}</div>
+                    <CheckCheck size={15} aria-hidden="true" />
+                    {isCompact
+                      ? `ประทับตราอ่านจบหน้าหนึ่ง (${leftUnreadIds.length} เรื่อง)`
+                      : `ประทับตราอ่านจบหน้าซ้าย (${leftUnreadIds.length} เรื่อง)`}
                   </button>
-                ))}
+                ) : (
+                  <span className="paper-stamp-done">
+                    ✓ อ่านครบทุกเรื่องใน{isCompact ? 'หน้าหนึ่ง' : 'หน้าซ้าย'}แล้ว
+                  </span>
+                )}
+              </div>
+            </section>
+
+            {/* CENTER PAPER FOLD CREASE (Hinge-safe gutter on iPhone Duo & Desktop) */}
+            {!isCompact && (
+              <div className="paper-fold-crease" aria-hidden="true">
+                {hasHinge && <span className="duo-hinge-pill">FOLD</span>}
               </div>
             )}
 
-            {/* Editorial Page-End Stamp for Left Page */}
-            <div className="paper-page-stamp">
-              {leftUnreadIds.length > 0 ? (
-                <button
-                  type="button"
-                  className="paper-stamp-btn"
-                  id="btn-stamp-left-page"
-                  onClick={() => onMarkReadBatch(leftUnreadIds)}
-                >
-                  <CheckCheck size={15} aria-hidden="true" />
-                  {isCompact
-                    ? `ประทับตราอ่านจบหน้าหนึ่ง (${leftUnreadIds.length} เรื่อง)`
-                    : `ประทับตราอ่านจบหน้าซ้าย (${leftUnreadIds.length} เรื่อง)`}
-                </button>
-              ) : (
-                <span className="paper-stamp-done">
-                  ✓ อ่านครบทุกเรื่องใน{isCompact ? 'หน้าหนึ่ง' : 'หน้าซ้าย'}แล้ว
-                </span>
-              )}
-            </div>
-          </section>
-
-          {/* CENTER PAPER FOLD CREASE (Hinge-safe gutter on iPhone Duo & Desktop) */}
-          {!isCompact && (
-            <div className="paper-fold-crease" aria-hidden="true">
-              {hasHinge && <span className="duo-hinge-pill">FOLD</span>}
-            </div>
-          )}
-
-          {/* RIGHT PAGE (Page 2 — Inside Columns OR Printed Story Sheet!) */}
-          {!isCompact && (
-            <section
-              className="paper-page paper-page-right"
-              ref={rightPageRef}
-              aria-label="หน้าขวา หนังสือพิมพ์หน้าสอง"
-            >
-              {selectedArticle ? (
-                renderPrintedStory(selectedArticle, false)
-              ) : (
-                <>
+            {/* RIGHT PAGE (Page 2 stays mounted underneath pushed Story Sheet!) */}
+            {!isCompact && (
+              <section
+                className="paper-page-right-shell"
+                aria-label="หน้าขวา หนังสือพิมพ์หน้าสอง"
+              >
+                <div className="paper-page paper-page-right" ref={rightPageRef}>
                   {rightFeatureStory && (
                     <article
                       className="paper-feature-right"
@@ -876,9 +922,21 @@ export function NewspaperView({
                       </button>
                     )}
                   </div>
-                </>
-              )}
-            </section>
+                </div>
+
+                {selectedArticle && (
+                  <div className="pushed-sheet-backdrop" role="presentation">
+                    {renderPrintedStory(selectedArticle, false)}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+
+          {isCompact && selectedArticle && (
+            <div className="pushed-sheet-backdrop" role="presentation">
+              {renderPrintedStory(selectedArticle, true)}
+            </div>
           )}
         </div>
       )}
