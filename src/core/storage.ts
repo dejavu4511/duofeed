@@ -50,7 +50,15 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   fontFamily: 'sans',
   paper: 'default',
   density: 'magazine',
+  themeStyle: 'editorial',
+  layoutMode: 'feedly',
+  photoStyle: 'halftone',
 };
+
+export function loadReaderSettings(): ReaderSettings {
+  const stored = storage.get<Partial<ReaderSettings>>(STORAGE_KEYS.READER_SETTINGS, {});
+  return { ...DEFAULT_READER_SETTINGS, ...stored };
+}
 
 export function loadStoredFeeds(starter: FeedSource[]): FeedSource[] {
   const stored = storage.get<FeedSource[] | null>(STORAGE_KEYS.FEEDS, null);

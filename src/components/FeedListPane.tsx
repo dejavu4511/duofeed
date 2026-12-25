@@ -4,6 +4,7 @@ import {
   Columns2,
   LayoutList,
   Menu,
+  Newspaper,
   RefreshCw,
   Rows3,
   Search,
@@ -33,6 +34,7 @@ interface FeedListPaneProps {
   isPreviewBarOpen: boolean;
   onOpenDrawer: () => void;
   onTogglePreviewBar: () => void;
+  onSwitchToNewspaper: () => void;
   onRefresh: () => void;
   onMarkAllRead: () => void;
   onSelectArticle: (article: Article) => void;
@@ -59,6 +61,7 @@ export function FeedListPane({
   isPreviewBarOpen,
   onOpenDrawer,
   onTogglePreviewBar,
+  onSwitchToNewspaper,
   onRefresh,
   onMarkAllRead,
   onSelectArticle,
@@ -92,6 +95,16 @@ export function FeedListPane({
           </div>
 
           <div className="toolbar-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              id="btn-switch-to-newspaper"
+              aria-label="สลับเป็นมุมมองหนังสือพิมพ์ (Biblio Times)"
+              title="อ่านแบบหนังสือพิมพ์ (Biblio Times)"
+              onClick={onSwitchToNewspaper}
+            >
+              <Newspaper size={18} aria-hidden="true" />
+            </button>
             {showPreviewToggle && (
               <button
                 type="button"

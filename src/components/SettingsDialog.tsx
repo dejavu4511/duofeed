@@ -94,9 +94,89 @@ export function SettingsDialog({
       <div className="modal-body">
         <div className="settings-row">
           <div>
-            <div className="field-label">ธีมสี (Color Scheme)</div>
+            <div className="field-label">รูปแบบการจัดหน้า (Layout)</div>
             <div className="discover-desc">
-              ค่าเริ่มต้นตามระบบ (ตอนนี้: {systemDark ? 'มืด' : 'สว่าง'})
+              เลือกอ่านแบบฟีด Feedly หรือแบบหนังสือพิมพ์ 2 หน้าคู่ (Biblio Times)
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เลือกรูปแบบการจัดหน้า">
+            <button
+              type="button"
+              aria-pressed={readerSettings.layoutMode === 'feedly'}
+              onClick={() => onUpdateReaderSettings({ layoutMode: 'feedly' })}
+            >
+              ฟีด Feedly
+            </button>
+            <button
+              type="button"
+              aria-pressed={readerSettings.layoutMode === 'newspaper'}
+              onClick={() =>
+                onUpdateReaderSettings({
+                  layoutMode: 'newspaper',
+                  themeStyle: 'newspaper',
+                })
+              }
+            >
+              หนังสือพิมพ์
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="field-label">สไตล์ธีม (Theme Style)</div>
+            <div className="discover-desc">
+              Editorial เขียวมรกตทันสมัย หรือ Newsprint กระดาษหนังสือพิมพ์ฟอนต์ Fraunces
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เลือกสไตล์ธีม">
+            <button
+              type="button"
+              aria-pressed={readerSettings.themeStyle === 'editorial'}
+              onClick={() => onUpdateReaderSettings({ themeStyle: 'editorial' })}
+            >
+              Editorial
+            </button>
+            <button
+              type="button"
+              aria-pressed={readerSettings.themeStyle === 'newspaper'}
+              onClick={() => onUpdateReaderSettings({ themeStyle: 'newspaper' })}
+            >
+              Newsprint
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="field-label">สไตล์ภาพข่าวในฉบับหนังสือพิมพ์</div>
+            <div className="discover-desc">
+              ภาพพิมพ์ขาวดำ Halftone คลาสสิก หรือภาพสีต้นฉบับ
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เลือกสไตล์ภาพข่าว">
+            <button
+              type="button"
+              aria-pressed={readerSettings.photoStyle === 'halftone'}
+              onClick={() => onUpdateReaderSettings({ photoStyle: 'halftone' })}
+            >
+              Halftone พิมพ์
+            </button>
+            <button
+              type="button"
+              aria-pressed={readerSettings.photoStyle === 'color'}
+              onClick={() => onUpdateReaderSettings({ photoStyle: 'color' })}
+            >
+              ภาพสีปกติ
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="field-label">โหมดแสง (Color Scheme)</div>
+            <div className="discover-desc">
+              ค่าเริ่มต้นตามระบบ (ตอนนี้: {systemDark ? 'มืด / Night Paper' : 'สว่าง'})
             </div>
           </div>
           <div className="segmented" role="group" aria-label="เลือกธีมสี">
@@ -129,7 +209,7 @@ export function SettingsDialog({
 
         <div className="settings-row">
           <div>
-            <div className="field-label">โทนกระดาษหน้าอ่านข่าว</div>
+            <div className="field-label">โทนกระดาษหน้าอ่านข่าว (โหมด Feedly)</div>
             <div className="discover-desc">โทนซีเปียช่วยลดแสงจ้าเมื่ออ่านบทความยาว</div>
           </div>
           <div className="segmented" role="group" aria-label="เลือกโทนกระดาษ">
@@ -174,10 +254,8 @@ export function SettingsDialog({
         </div>
 
         <div className="alert-box">
-          <strong>เคล็ดลับ iPhone Duo:</strong> เปิดใน Safari แล้วกด Share → Add to Home Screen
-          เพื่อใช้งานแบบเต็มจอ (PWA) และสามารถเปิด Feature Flag{' '}
-          <code>Viewport Segments API</code> กับ <code>Device Posture API</code> ใน
-          Safari Settings บน iOS 27.1 เพื่อรับการจัดแนวหลบรอยพับตามองศาพับจริง
+          <strong>เคล็ดลับ iPhone Duo:</strong> ในโหมดหนังสือพิมพ์ เมื่อปิดจอนอก 5.4&quot; จะแสดงเป็นหน้าหนึ่งแบบพับครึ่ง
+          และเมื่อกางจอ 7.6&quot; จะกางออกเป็นหนังสือพิมพ์ 2 หน้าคู่หลบรอยพับกลางจออัตโนมัติ
         </div>
       </div>
     </dialog>

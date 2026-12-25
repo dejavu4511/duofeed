@@ -30,6 +30,7 @@ interface SidebarContentProps {
   onOpenSettings: () => void;
   onRemoveFeed: (feedId: string) => void;
   onCloseDrawer?: () => void;
+  idPrefix?: string;
 }
 
 export function SidebarContent({
@@ -44,6 +45,7 @@ export function SidebarContent({
   onOpenSettings,
   onRemoveFeed,
   onCloseDrawer,
+  idPrefix = '',
 }: SidebarContentProps) {
   const folders = Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป')));
 
@@ -216,7 +218,7 @@ export function SidebarContent({
         <button
           type="button"
           className="primary-btn"
-          id="btn-open-add-feed"
+          id={`${idPrefix}btn-open-add-feed`}
           onClick={() => {
             onCloseDrawer?.();
             onOpenAddFeed();
@@ -228,7 +230,7 @@ export function SidebarContent({
         <button
           type="button"
           className="secondary-btn"
-          id="btn-open-settings"
+          id={`${idPrefix}btn-open-settings`}
           onClick={() => {
             onCloseDrawer?.();
             onOpenSettings();

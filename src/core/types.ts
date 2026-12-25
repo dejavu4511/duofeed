@@ -52,6 +52,9 @@ export interface NormalizedFeedResponse {
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+export type AppThemeStyle = 'editorial' | 'newspaper';
+export type AppLayoutMode = 'feedly' | 'newspaper';
+export type PhotoStyle = 'color' | 'halftone';
 export type ReaderPaper = 'default' | 'sepia';
 export type ReaderFont = 'sans' | 'serif';
 export type FeedDensity = 'magazine' | 'compact';
@@ -62,6 +65,9 @@ export interface ReaderSettings {
   fontFamily: ReaderFont;
   paper: ReaderPaper;
   density: FeedDensity;
+  themeStyle: AppThemeStyle;
+  layoutMode: AppLayoutMode;
+  photoStyle: PhotoStyle;
 }
 
 export type DuoSimulationMode =
