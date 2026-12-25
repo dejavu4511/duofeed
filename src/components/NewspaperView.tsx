@@ -21,7 +21,13 @@ import {
   X,
 } from 'lucide-react';
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
-import type { Article, DuoEnvironment, FeedSource, ReaderSettings } from '../core/types';
+import type {
+  Article,
+  DuoEnvironment,
+  FeedSource,
+  ReaderSettings,
+  SmartFilter,
+} from '../core/types';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
 import type { ActiveSelection } from './SidebarContent';
@@ -30,6 +36,8 @@ interface NewspaperViewProps {
   feeds: FeedSource[];
   articles: Article[];
   selection: ActiveSelection;
+  smartFilter: SmartFilter;
+  onChangeFilter: (next: SmartFilter) => void;
   onSelectSection: (sel: ActiveSelection) => void;
   selectedArticle: Article | null;
   onSelectArticle: (article: Article) => void;
@@ -70,6 +78,8 @@ export function NewspaperView({
   feeds,
   articles,
   selection,
+  smartFilter,
+  onChangeFilter,
   onSelectSection,
   selectedArticle,
   onSelectArticle,
@@ -494,9 +504,11 @@ export function NewspaperView({
           <button
             type="button"
             className="paper-section-tab"
-            aria-current={selection.kind === 'all' ? 'page' : undefined}
+            aria-current={
+              selection.kind === 'unread' || selection.kind === 'all' ? 'page' : undefined
+            }
             onClick={() => {
-              onSelectSection({ kind: 'all' });
+              onSelectSection({ kind: smartFilter === 'all' ? 'all' : 'unread' });
               onCloseArticle();
             }}
           >
@@ -529,9 +541,24 @@ export function NewspaperView({
           >
             คลิปที่เก็บไว้{savedCount > 0 ? ` (${savedCount})` : ''}
           </button>
+          {selection.kind !== 'saved' && (
+            <button
+              type="button"
+              className="paper-section-tab"
+              id="btn-paper-toggle-unread"
+              aria-pressed={smartFilter === 'unread'}
+              style={{ marginInlineStart: 'auto' }}
+              onClick={() =>
+                onChangeFilter(smartFilter === 'unread' ? 'all' : 'unread')
+              }
+            >
+              {smartFilter === 'unread' ? 'เฉพาะยังไม่อ่าน' : 'รวมข่าวที่อ่านแล้ว'}
+            </button>
+          )}
           <button
             type="button"
             className="paper-section-tab paper-add-tab"
+            style={selection.kind !== 'saved' ? { marginInlineStart: 0 } : undefined}
             id="btn-open-add-feed"
             onClick={onOpenAddFeed}
           >
@@ -550,11 +577,24 @@ export function NewspaperView({
         <div className="reader-empty">
           <Sparkles size={28} aria-hidden="true" />
           <p style={{ fontFamily: 'var(--font-masthead)', fontSize: '1.1rem', margin: 0 }}>
-            ยังไม่มีข่าวในหน้านี้
+            {smartFilter === 'unread' && selection.kind !== 'saved'
+              ? 'อ่านครบทุกข่าวในฉบับนี้แล้ว ✓'
+              : 'ยังไม่มีข่าวในหน้านี้'}
           </p>
           <p style={{ margin: 0, fontSize: '0.88rem' }}>
-            เลือกหมวดอื่นด้านบน หรือกด &ldquo;+ เพิ่มแหล่งข่าว&rdquo; เพื่อเติมฟีด RSS
+            {smartFilter === 'unread' && selection.kind !== 'saved'
+              ? 'สามารถกดดูข่าวที่อ่านแล้วทั้งหมด หรือกดรีเฟรชเพื่อพิมพ์ฉบับใหม่'
+              : 'เลือกหมวดอื่นด้านบน หรือกด "+ เพิ่มแหล่งข่าว" เพื่อเติมฟีด RSS'}
           </p>
+          {smartFilter === 'unread' && selection.kind !== 'saved' && (
+            <button
+              type="button"
+              className="paper-stamp-btn"
+              onClick={() => onChangeFilter('all')}
+            >
+              ดูข่าวที่อ่านแล้วทั้งหมด
+            </button>
+          )}
         </div>
       ) : isCompact && selectedArticle ? (
         /* Compact 5.4" Duo Outer Display: Full Printed Story Sheet */

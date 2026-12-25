@@ -227,18 +227,18 @@ export function FeedListPane({
           <button
             type="button"
             className="filter-tab"
-            aria-pressed={smartFilter === 'all'}
-            onClick={() => onSmartFilterChange('all')}
-          >
-            ทั้งหมด
-          </button>
-          <button
-            type="button"
-            className="filter-tab"
             aria-pressed={smartFilter === 'unread'}
             onClick={() => onSmartFilterChange('unread')}
           >
             ยังไม่อ่าน
+          </button>
+          <button
+            type="button"
+            className="filter-tab"
+            aria-pressed={smartFilter === 'all'}
+            onClick={() => onSmartFilterChange('all')}
+          >
+            ทั้งหมด
           </button>
           <button
             type="button"
@@ -292,10 +292,25 @@ export function FeedListPane({
           </div>
         ) : articles.length === 0 ? (
           <div className="reader-empty">
-            <p style={{ margin: 0, fontWeight: 600 }}>ไม่มีข่าวที่ตรงกับเงื่อนไข</p>
-            <p style={{ margin: 0, fontSize: '0.86rem' }}>
-              ลองเปลี่ยนตัวกรอง ล้างคำค้นหา หรือกดรีเฟรชเพื่อดึงข่าวใหม่
+            <p style={{ margin: 0, fontWeight: 600 }}>
+              {smartFilter === 'unread'
+                ? 'อ่านครบทุกข่าวในหมวดนี้แล้ว ✓'
+                : 'ไม่มีข่าวที่ตรงกับเงื่อนไข'}
             </p>
+            <p style={{ margin: 0, fontSize: '0.86rem' }}>
+              {smartFilter === 'unread'
+                ? 'กดดูข่าวทั้งหมดหากต้องการย้อนกลับไปอ่านข่าวก่อนหน้า หรือกดรีเฟรชเพื่อเช็กข่าวใหม่'
+                : 'ลองเปลี่ยนตัวกรอง ล้างคำค้นหา หรือกดรีเฟรชเพื่อดึงข่าวใหม่'}
+            </p>
+            {smartFilter === 'unread' && (
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => onSmartFilterChange('all')}
+              >
+                ดูข่าวทั้งหมดที่อ่านแล้ว
+              </button>
+            )}
           </div>
         ) : (
           <>

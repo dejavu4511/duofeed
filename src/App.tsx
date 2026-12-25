@@ -41,13 +41,13 @@ export function App() {
     loadReaderSettings(),
   );
 
-  const [selection, setSelection] = useState<ActiveSelection>({ kind: 'all' });
-  const [smartFilter, setSmartFilter] = useState<SmartFilter>('all');
+  const [selection, setSelection] = useState<ActiveSelection>({ kind: 'unread' });
+  const [smartFilter, setSmartFilter] = useState<SmartFilter>('unread');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(null);
   const [paperStoryId, setPaperStoryId] = useState<string | null>(null);
   const [compactView, setCompactView] = useState<'list' | 'reader'>('list');
-  // Keep items auto-marked read during the current scroll session visible in Unread filter to avoid scroll jumps
+  // Keep items marked read during the current session visible in Unread filter to avoid scroll jumps
   const [sessionAutoReadIds, setSessionAutoReadIds] = useState<Set<string>>(() => new Set());
 
   const [isLoading, setIsLoading] = useState(false);
@@ -200,19 +200,19 @@ export function App() {
     const q = searchQuery.trim().toLowerCase();
     return articles.filter((art) => {
       const isHiddenAsRead = readIds.has(art.id) && !sessionAutoReadIds.has(art.id);
-      if (selection.kind === 'unread' && isHiddenAsRead) return false;
+      if (selection.kind === 'unread' && smartFilter !== 'all' && isHiddenAsRead) return false;
       if (selection.kind === 'saved' && !savedIds.has(art.id)) return false;
       if (selection.kind === 'folder' && art.folder !== selection.folder) return false;
       if (selection.kind === 'feed' && art.feedId !== selection.feedId) return false;
 
-      if (!isNewspaperLayout) {
+      if (selection.kind !== 'saved') {
         if (smartFilter === 'unread' && isHiddenAsRead) return false;
         if (smartFilter === 'saved' && !savedIds.has(art.id)) return false;
+      }
 
-        if (q) {
-          const hay = `${art.title} ${art.summary} ${art.feedTitle} ${art.author}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+      if (!isNewspaperLayout && q) {
+        const hay = `${art.title} ${art.summary} ${art.feedTitle} ${art.author}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
@@ -266,6 +266,12 @@ export function App() {
         next.add(article.id);
         return next;
       });
+      setSessionAutoReadIds((prev) => {
+        if (prev.has(article.id)) return prev;
+        const next = new Set(prev);
+        next.add(article.id);
+        return next;
+      });
       if (duoEnv.mode === 'compact') {
         setCompactView('reader');
       }
@@ -277,6 +283,12 @@ export function App() {
     setPaperStoryId(article.id);
     setSelectedArticleId(article.id);
     setReadIds((prev) => {
+      if (prev.has(article.id)) return prev;
+      const next = new Set(prev);
+      next.add(article.id);
+      return next;
+    });
+    setSessionAutoReadIds((prev) => {
       if (prev.has(article.id)) return prev;
       const next = new Set(prev);
       next.add(article.id);
@@ -334,9 +346,9 @@ export function App() {
   const handleSelectSidebar = useCallback((next: ActiveSelection) => {
     setSelection(next);
     setSessionAutoReadIds(new Set());
-    if (next.kind === 'unread') setSmartFilter('unread');
+    if (next.kind === 'all') setSmartFilter('all');
     else if (next.kind === 'saved') setSmartFilter('saved');
-    else setSmartFilter('all');
+    else setSmartFilter('unread');
     setCompactView('list');
     setPaperStoryId(null);
   }, []);
@@ -465,6 +477,16 @@ export function App() {
             feeds={feeds}
             articles={filteredArticles}
             selection={selection}
+            smartFilter={smartFilter}
+            onChangeFilter={(next) => {
+              setSessionAutoReadIds(new Set());
+              setSmartFilter(next);
+              if (next === 'all' && selection.kind === 'unread') {
+                setSelection({ kind: 'all' });
+              } else if (next === 'unread' && selection.kind === 'all') {
+                setSelection({ kind: 'unread' });
+              }
+            }}
             onSelectSection={handleSelectSidebar}
             selectedArticle={activePaperStory}
             onSelectArticle={handleSelectPaperStory}

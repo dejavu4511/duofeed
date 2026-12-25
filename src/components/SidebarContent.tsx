@@ -106,19 +106,6 @@ export function SidebarContent({
           <button
             type="button"
             className="nav-item"
-            aria-current={selection.kind === 'all' ? 'page' : undefined}
-            onClick={() => handleSelect({ kind: 'all' })}
-          >
-            <span className="nav-item-main">
-              <Newspaper size={17} aria-hidden="true" />
-              <span className="nav-item-label">ข่าวทั้งหมด</span>
-            </span>
-            {totalUnread > 0 && <span className="nav-count">{totalUnread}</span>}
-          </button>
-
-          <button
-            type="button"
-            className="nav-item"
             aria-current={selection.kind === 'unread' ? 'page' : undefined}
             onClick={() => handleSelect({ kind: 'unread' })}
           >
@@ -127,6 +114,18 @@ export function SidebarContent({
               <span className="nav-item-label">ยังไม่ได้อ่าน</span>
             </span>
             {totalUnread > 0 && <span className="nav-count">{totalUnread}</span>}
+          </button>
+
+          <button
+            type="button"
+            className="nav-item"
+            aria-current={selection.kind === 'all' ? 'page' : undefined}
+            onClick={() => handleSelect({ kind: 'all' })}
+          >
+            <span className="nav-item-main">
+              <Newspaper size={17} aria-hidden="true" />
+              <span className="nav-item-label">ข่าวทั้งหมด</span>
+            </span>
           </button>
 
           <button
