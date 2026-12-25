@@ -21,9 +21,12 @@ export function FeedManagerDialog({
   onAddFeeds,
 }: FeedManagerDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<ManagerTab>('add');
   const [urlInput, setUrlInput] = useState('');
   const [folderInput, setFolderInput] = useState('ข่าวไทย & ไอที');
+  const [opmlPaste, setOpmlPaste] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<{ tone: 'info' | 'error'; message: string } | null>(
     null,
   );
@@ -128,34 +131,61 @@ export function FeedManagerDialog({
     setStatus({ tone: 'info', message: `เพิ่ม "${item.title}" เข้าสู่รายการของคุณแล้ว` });
   };
 
-  const handleImportOpmlFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const importOpmlContent = (text: string, sourceLabel: string) => {
     setStatus(null);
     try {
-      const text = await file.text();
       const parsed = parseOpml(text);
       const fresh = parsed.filter((f) => !existingUrls.has(f.feedUrl.toLowerCase()));
       if (fresh.length === 0) {
         setStatus({
           tone: 'info',
-          message: 'ไม่พบฟีดใหม่ในไฟล์ OPML (อาจมีอยู่ในรายการทั้งหมดแล้ว)',
+          message: `อ่านพบ ${parsed.length} ฟีดจาก ${sourceLabel} (มีอยู่ในรายการทั้งหมดแล้ว)`,
         });
         return;
       }
       onAddFeeds(fresh);
       setStatus({
         tone: 'info',
-        message: `นำเข้าฟีดสำเร็จ ${fresh.length} รายการจากไฟล์ ${file.name}`,
+        message: `นำเข้าฟีดสำเร็จ ${fresh.length} รายการจาก ${sourceLabel}`,
       });
     } catch (err) {
       setStatus({
         tone: 'error',
         message: err instanceof Error ? err.message : 'อ่านไฟล์ OPML ไม่สำเร็จ',
       });
+    }
+  };
+
+  const handleImportOpmlFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importOpmlContent(text, `ไฟล์ ${file.name}`);
+    } catch {
+      setStatus({ tone: 'error', message: 'ไม่สามารถอ่านเนื้อหาไฟล์ได้' });
     } finally {
       e.target.value = '';
     }
+  };
+
+  const handleDropOpml = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importOpmlContent(text, `ไฟล์ ${file.name}`);
+    } catch {
+      setStatus({ tone: 'error', message: 'ไม่สามารถอ่านไฟล์ที่วางลงมาได้' });
+    }
+  };
+
+  const handlePasteImport = () => {
+    if (!opmlPaste.trim()) return;
+    importOpmlContent(opmlPaste, 'ข้อความ OPML');
+    setOpmlPaste('');
   };
 
   const handleExportOpml = () => {
@@ -331,22 +361,74 @@ export function FeedManagerDialog({
 
         {tab === 'opml' && (
           <>
-            <div className="opml-dropzone">
+            <div
+              className="opml-dropzone"
+              style={
+                isDragging
+                  ? { borderColor: 'var(--accent)', background: 'var(--accent-soft)' }
+                  : undefined
+              }
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDropOpml}
+            >
               <Upload size={26} style={{ color: 'var(--accent)' }} aria-hidden="true" />
               <div style={{ fontWeight: 600 }}>นำเข้าฟีดจาก Feedly / แอป RSS อื่น</div>
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                เลือกไฟล์ .opml หรือ .xml ที่ส่งออกจาก Feedly ระบบจะแยกโฟลเดอร์ให้ครบอัตโนมัติ
+                กดเลือกไฟล์ .opml หรือ .xml (หรือลากไฟล์มาวาง) รองรับ iOS Files / iPhone Duo
               </p>
-              <label className="primary-btn" style={{ cursor: 'pointer', marginTop: 4 }}>
-                เลือกไฟล์ OPML
-                <input
-                  type="file"
-                  accept=".opml,.xml,text/xml,application/xml"
-                  className="sr-only"
-                  onChange={handleImportOpmlFile}
-                />
-              </label>
+              {/* Omit `accept` intentionally so iOS Safari / Files app never grays out .opml files */}
+              <input
+                ref={fileInputRef}
+                id="input-opml-file"
+                type="file"
+                style={{ display: 'none' }}
+                onChange={handleImportOpmlFile}
+              />
+              <button
+                type="button"
+                id="btn-pick-opml-file"
+                className="primary-btn"
+                style={{ marginTop: 4 }}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={16} aria-hidden="true" />
+                เลือกไฟล์ OPML / XML
+              </button>
             </div>
+
+            <details style={{ fontSize: '0.84rem' }}>
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  padding: '4px 0',
+                }}
+              >
+                หรือวางโค้ด OPML XML โดยตรง
+              </summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                <textarea
+                  className="text-input"
+                  rows={4}
+                  placeholder="วางเนื้อหา <opml>...</opml> ที่นี่..."
+                  value={opmlPaste}
+                  onChange={(e) => setOpmlPaste(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={!opmlPaste.trim()}
+                  onClick={handlePasteImport}
+                >
+                  นำเข้าจากข้อความที่วาง
+                </button>
+              </div>
+            </details>
 
             <div className="discover-item">
               <div>
