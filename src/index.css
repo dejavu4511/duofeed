@@ -3532,6 +3532,315 @@ button {
   color: var(--text-secondary);
 }
 
+/* =========================================================
+   PaperDuo Thai Press Editions (Thairath / Matichon / Khaosod / Dailynews)
+   ========================================================= */
+
+.paper-masthead-solo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.paper-title-block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.paper-edition-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--paper-banner-fg, #ffffff);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+}
+
+.paper-dateline-date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-inline-size: 0;
+}
+
+.paper-dateline-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.paper-dateline-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.paper-edition-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.paper-edition-dot {
+  width: 14px;
+  height: 14px;
+  min-inline-size: 14px;
+  min-block-size: 14px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.25));
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.paper-edition-dot:hover {
+  transform: scale(1.15);
+}
+
+.paper-edition-dot[data-active="true"] {
+  transform: scale(1.15);
+  box-shadow:
+    0 0 0 2px var(--bg-surface),
+    0 0 0 3.5px var(--accent);
+}
+
+/* Shared colored Thai masthead banner for all non-classic editions */
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead {
+  padding-top: 0;
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-solo,
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-top {
+  margin-inline: calc(clamp(12px, 2.2vw, 24px) * -1);
+  padding: 8px clamp(12px, 2.2vw, 24px);
+  background: var(--paper-banner-bg);
+  color: var(--paper-banner-fg, #ffffff);
+  border-bottom: 3px solid var(--paper-banner-stripe, var(--accent));
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-title {
+  color: var(--paper-banner-fg, #ffffff);
+  letter-spacing: 0.05em;
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-top .icon-btn {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-top .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-mode-switch {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-mode-switch:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-dateline {
+  margin-top: 0;
+  border-top: none;
+}
+
+/* 1. เขียวไทยรัฐ (Thairath Emerald Thai Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="thairath"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="thairath"],
+.newspaper-root[data-paper-edition="thairath"] {
+  --bg-app: light-dark(#eaf4ed, #0f1612);
+  --bg-surface: light-dark(#f7fbf8, #141d17);
+  --bg-surface-muted: light-dark(#e4f1e8, #1c2920);
+  --bg-sidebar: light-dark(#e3f0e7, #111914);
+  --accent: light-dark(#007e3a, #34d399);
+  --accent-hover: light-dark(#00662f, #6ee7b7);
+  --accent-soft: light-dark(rgba(0, 126, 58, 0.11), rgba(52, 211, 153, 0.16));
+  --accent-ink: light-dark(#ffffff, #052e16);
+  --paper-rule: light-dark(#007e3a, #34d399);
+  --paper-hairline: light-dark(#b9dac4, #263b2e);
+  --paper-banner-bg: light-dark(#007e3a, #065f46);
+  --paper-banner-fg: #ffffff;
+  --paper-banner-stripe: light-dark(#facc15, #fbbf24);
+  --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
+}
+
+.app-stage[data-theme-style="newspaper"][data-paper-edition="thairath"] .duo-rail-btn[aria-pressed="true"] {
+  border-color: light-dark(rgba(0, 126, 58, 0.28), rgba(52, 211, 153, 0.34));
+}
+
+.newspaper-root[data-paper-edition="thairath"] .paper-lead-headline {
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* 2. แดงมติชน (Matichon Crimson & Gold Intellectual Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="matichon"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="matichon"],
+.newspaper-root[data-paper-edition="matichon"] {
+  --bg-app: light-dark(#f3ede2, #181312);
+  --bg-surface: light-dark(#fbf8f1, #1e1817);
+  --bg-surface-muted: light-dark(#efe6d6, #29201e);
+  --bg-sidebar: light-dark(#ede4d4, #161110);
+  --accent: light-dark(#a6192e, #f87171);
+  --accent-hover: light-dark(#861224, #fca5a5);
+  --accent-soft: light-dark(rgba(166, 25, 46, 0.1), rgba(248, 113, 113, 0.16));
+  --accent-ink: light-dark(#ffffff, #2c070c);
+  --paper-rule: light-dark(#a6192e, #e07a7a);
+  --paper-hairline: light-dark(#d8cab3, #3a2d2a);
+  --paper-banner-bg: light-dark(#9e162a, #6b1523);
+  --paper-banner-fg: #fffdf8;
+  --paper-banner-stripe: light-dark(#c5963e, #d4a84f);
+  --font-masthead: 'Noto Serif Thai', 'Fraunces', Georgia, serif;
+}
+
+/* 3. น้ำเงินข่าวสด (Khaosod Royal Navy + Amber Gold + Breaking Red) */
+html[data-theme-style="newspaper"][data-paper-edition="khaosod"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="khaosod"],
+.newspaper-root[data-paper-edition="khaosod"] {
+  --bg-app: light-dark(#ebf0f8, #0f141e);
+  --bg-surface: light-dark(#f7f9fd, #141b28);
+  --bg-surface-muted: light-dark(#e4ecf7, #1c2638);
+  --bg-sidebar: light-dark(#e3ebf7, #111724);
+  --accent: light-dark(#123e82, #60a5fa);
+  --accent-hover: light-dark(#0c2e63, #93c5fd);
+  --accent-soft: light-dark(rgba(18, 62, 130, 0.11), rgba(96, 165, 250, 0.16));
+  --accent-ink: light-dark(#ffffff, #0a1930);
+  --paper-rule: light-dark(#123e82, #60a5fa);
+  --paper-hairline: light-dark(#c2d1e6, #273550);
+  --paper-banner-bg: light-dark(#123e82, #173366);
+  --paper-banner-fg: #ffffff;
+  --paper-banner-stripe: light-dark(#f59e0b, #fbbf24);
+  --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
+}
+
+.app-stage[data-theme-style="newspaper"][data-paper-edition="khaosod"] .duo-rail-btn[aria-pressed="true"] {
+  border-color: light-dark(rgba(18, 62, 130, 0.28), rgba(96, 165, 250, 0.34));
+}
+
+.newspaper-root[data-paper-edition="khaosod"] .paper-lead-card .paper-kicker {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: light-dark(#dc2626, #ef4444);
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.newspaper-root[data-paper-edition="khaosod"] .paper-lead-headline {
+  font-weight: 800;
+}
+
+/* 4. บานเย็นเดลินิวส์ (Dailynews Vibrant Thai Magenta) */
+html[data-theme-style="newspaper"][data-paper-edition="dailynews"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="dailynews"],
+.newspaper-root[data-paper-edition="dailynews"] {
+  --bg-app: light-dark(#f8ecf2, #191116);
+  --bg-surface: light-dark(#fdf7fa, #20161c);
+  --bg-surface-muted: light-dark(#f3e1eb, #2b1d25);
+  --bg-sidebar: light-dark(#f2e0ea, #171014);
+  --accent: light-dark(#c2185b, #f472b6);
+  --accent-hover: light-dark(#9c1248, #f9a8d4);
+  --accent-soft: light-dark(rgba(194, 24, 91, 0.1), rgba(244, 114, 182, 0.16));
+  --accent-ink: light-dark(#ffffff, #2d0618);
+  --paper-rule: light-dark(#c2185b, #f472b6);
+  --paper-hairline: light-dark(#e3c2d2, #402935);
+  --paper-banner-bg: light-dark(#c2185b, #831843);
+  --paper-banner-fg: #ffffff;
+  --paper-banner-stripe: light-dark(#1f2937, #fbcfe8);
+  --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
+}
+
+.app-stage[data-theme-style="newspaper"][data-paper-edition="dailynews"] .duo-rail-btn[aria-pressed="true"] {
+  border-color: light-dark(rgba(194, 24, 91, 0.28), rgba(244, 114, 182, 0.34));
+}
+
+.newspaper-root[data-paper-edition="dailynews"] .paper-lead-headline {
+  font-weight: 800;
+}
+
+/* SettingsDialog PaperDuo Thai Press Theme Picker */
+.paper-theme-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface-muted);
+}
+
+.paper-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.paper-theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  min-inline-size: 0;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.paper-theme-card[data-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.paper-theme-swatch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  border-radius: 4px;
+  border-bottom: 3px solid transparent;
+  margin-bottom: 2px;
+}
+
+.paper-theme-swatch-title {
+  font-family: 'Fraunces', 'IBM Plex Sans Thai', serif;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.paper-theme-card-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.paper-theme-card-desc {
+  font-size: 0.69rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+
 
 
 

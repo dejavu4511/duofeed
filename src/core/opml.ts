@@ -160,7 +160,7 @@ export function parseOpml(rawXmlText: string): FeedSource[] {
 
   const fallback = parseOpmlFallbackRegex(xmlText);
   if (fallback.length === 0) {
-    throw new Error('ไม่พบลิงก์ฟีด RSS/Atom ในไฟล์นี้ กรุณาตรวจสอบว่าเป็นไฟล์ OPML จาก Feedly');
+    throw new Error('ไม่พบลิงก์ฟีด RSS/Atom ในไฟล์นี้ กรุณาตรวจสอบว่าเป็นไฟล์ OPML ที่ถูกต้อง');
   }
   return fallback;
 }

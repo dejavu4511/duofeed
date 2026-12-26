@@ -16,7 +16,7 @@ export const APP_ICON_OPTIONS: readonly AppIconOption[] = [
   {
     id: 'editorial',
     name: 'Emerald Spread',
-    tagline: 'เขียว Feedly · หน้าหนังสือพิมพ์พับกลาง + RSS + ดาว AI',
+    tagline: 'เขียวมรกต · หน้าหนังสือพิมพ์พับกลาง + RSS + ดาว AI',
     previewSrc: '/icons/editorial-180.png',
     faviconSrc: '/icons/editorial-64.png',
     manifestSrc: '/manifest-editorial.webmanifest',
@@ -32,8 +32,8 @@ export const APP_ICON_OPTIONS: readonly AppIconOption[] = [
   },
   {
     id: 'newsprint',
-    name: 'Classic Press',
-    tagline: 'กระดาษหนังสือพิมพ์ Biblio · ตราเขียว RSS + ดาว AI',
+    name: 'PaperDuo Press',
+    tagline: 'กระดาษหนังสือพิมพ์ PaperDuo · ตราเขียว RSS + ดาว AI',
     previewSrc: '/icons/newsprint-180.png',
     faviconSrc: '/icons/newsprint-64.png',
     manifestSrc: '/manifest-newsprint.webmanifest',

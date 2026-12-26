@@ -1,7 +1,7 @@
 {
   "name": "DuoFeed — อ่านข่าว RSS สำหรับ iPhone Duo",
   "short_name": "DuoFeed",
-  "description": "อ่านข่าว RSS/Atom สไตล์ Feedly และหนังสือพิมพ์ พร้อมแปลไทยอัตโนมัติ รองรับจอพับ iPhone Duo",
+  "description": "อ่านข่าว RSS/Atom แบบฟีดข่าวและหนังสือพิมพ์ PaperDuo พร้อมแปลไทยอัตโนมัติ รองรับจอพับ iPhone Duo",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

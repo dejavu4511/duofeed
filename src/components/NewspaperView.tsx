@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
+import { getNewspaperEditionMeta, NEWSPAPER_EDITION_THEMES } from '../core/newspaperThemes';
 import type {
   Article,
   DuoEnvironment,
@@ -639,6 +640,8 @@ export function NewspaperView({
     );
   };
 
+  const editionMeta = getNewspaperEditionMeta(readerSettings.newspaperTheme);
+
   return (
     <div
       ref={rootRef}
@@ -646,6 +649,7 @@ export function NewspaperView({
       data-compact={isCompact}
       data-hinge={hasHinge}
       data-photo={readerSettings.photoStyle}
+      data-paper-edition={readerSettings.newspaperTheme}
     >
       {pullRefresh.isPulling && (
         <div
@@ -673,11 +677,14 @@ export function NewspaperView({
           )}
         </div>
       )}
-      {/* Classic Broadsheet Masthead */}
+      {/* Broadsheet Masthead (Classic & Thai Press Editions) */}
       <header className="paper-masthead" data-side-rail={hasSideRail}>
         {hasSideRail ? (
           <div className="paper-masthead-solo">
-            <h1 className="paper-masthead-title">THE DUO TIMES</h1>
+            <h1 className="paper-masthead-title">PAPERDUO</h1>
+            {readerSettings.newspaperTheme !== 'classic' && (
+              <span className="paper-edition-badge">{editionMeta.editionBadge}</span>
+            )}
           </div>
         ) : (
           <div className="paper-masthead-top">
@@ -699,15 +706,18 @@ export function NewspaperView({
                 className="paper-mode-switch"
                 id="btn-switch-to-feedly"
                 onClick={() => onUpdateSettings({ layoutMode: 'feedly' })}
-                title="สลับกลับเป็นมุมมอง Feedly"
+                title="สลับกลับเป็นมุมมองฟีดข่าว"
               >
                 <LayoutList size={14} aria-hidden="true" />
-                <span>Feedly</span>
+                <span>ฟีดข่าว</span>
               </button>
             </div>
 
             <div className="paper-title-block">
-              <h1 className="paper-masthead-title">THE DUO TIMES</h1>
+              <h1 className="paper-masthead-title">PAPERDUO</h1>
+              {readerSettings.newspaperTheme !== 'classic' && (
+                <span className="paper-edition-badge">{editionMeta.editionBadge}</span>
+              )}
             </div>
 
             <div className="paper-masthead-controls" style={{ justifyContent: 'flex-end' }}>
@@ -822,7 +832,7 @@ export function NewspaperView({
         )}
 
         <div className="paper-dateline">
-          <span>{dateLine}</span>
+          <span className="paper-dateline-date">{dateLine}</span>
           <span className="paper-dateline-center">
             {isCompact
               ? 'ฉบับพับจอนอก 5.4"'
@@ -831,9 +841,35 @@ export function NewspaperView({
                 : 'ฉบับรายวัน · สองหน้าคู่'}
             {readerSettings.autoMarkReadOnScroll ? ' · สกอลล์ผ่าน = อ่านแล้ว' : ''}
           </span>
-          <span>
-            เหลือยังไม่อ่าน {allUnreadIds.length}/{articles.length}
-          </span>
+          <div className="paper-dateline-right">
+            <div
+              className="paper-edition-dots"
+              role="radiogroup"
+              aria-label="สลับโทนสีหัวหนังสือพิมพ์ไทย"
+            >
+              {NEWSPAPER_EDITION_THEMES.map((t) => {
+                const active = readerSettings.newspaperTheme === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    id={`btn-paper-edition-${t.id}`}
+                    role="radio"
+                    aria-checked={active}
+                    className="paper-edition-dot"
+                    data-active={active ? 'true' : 'false'}
+                    title={`ธีม ${t.name} (${t.tagline})`}
+                    aria-label={`เปลี่ยนโทนสีหนังสือพิมพ์เป็น ${t.name}`}
+                    style={{ background: t.swatchPrimary }}
+                    onClick={() => onUpdateSettings({ newspaperTheme: t.id })}
+                  />
+                );
+              })}
+            </div>
+            <span className="paper-dateline-count">
+              {allUnreadIds.length}/{articles.length}
+            </span>
+          </div>
         </div>
 
         <nav className="paper-sections" aria-label="หน้าและหมวดหมู่หนังสือพิมพ์">

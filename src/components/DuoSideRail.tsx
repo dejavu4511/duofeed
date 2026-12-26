@@ -254,7 +254,7 @@ export function DuoSideRail({
               id="rail-btn-toggle-layout"
               aria-label={
                 layoutMode === 'newspaper'
-                  ? 'สลับเป็นมุมมองฟีด Feedly'
+                  ? 'สลับเป็นมุมมองฟีดข่าว'
                   : 'สลับเป็นมุมมองหนังสือพิมพ์'
               }
               onClick={onToggleLayout}
@@ -265,7 +265,7 @@ export function DuoSideRail({
                 <Newspaper size={19} aria-hidden="true" />
               )}
               <span className="duo-rail-label">
-                {layoutMode === 'newspaper' ? 'Feedly' : 'นสพ.'}
+                {layoutMode === 'newspaper' ? 'ฟีด' : 'นสพ.'}
               </span>
             </button>
             <button

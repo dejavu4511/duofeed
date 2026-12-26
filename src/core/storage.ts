@@ -54,6 +54,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   paper: 'default',
   density: 'magazine',
   themeStyle: 'editorial',
+  newspaperTheme: 'classic',
   layoutMode: 'feedly',
   photoStyle: 'halftone',
   autoMarkReadOnScroll: true,

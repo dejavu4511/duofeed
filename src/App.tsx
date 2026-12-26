@@ -626,7 +626,8 @@ export function App() {
   // Sync active theme palette to <html> so iPhone Duo edge/status-bar areas match the app background
   useEffect(() => {
     document.documentElement.dataset.themeStyle = effectiveThemeStyle;
-  }, [effectiveThemeStyle]);
+    document.documentElement.dataset.paperEdition = readerSettings.newspaperTheme;
+  }, [effectiveThemeStyle, readerSettings.newspaperTheme]);
 
   const isCompactReaderOpen = isNewspaperLayout
     ? duoEnv.mode === 'compact' && Boolean(activePaperStory)
@@ -680,6 +681,7 @@ export function App() {
     <div
       className="app-stage"
       data-theme-style={effectiveThemeStyle}
+      data-paper-edition={readerSettings.newspaperTheme}
       data-side-rail={hasSideRail ? duoEnv.sideRailEdge : 'none'}
     >
       <div className="device-frame">

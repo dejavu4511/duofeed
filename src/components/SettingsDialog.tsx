@@ -20,6 +20,7 @@ import {
   loadJarvisConfig,
   saveJarvisConfig,
 } from '../core/jarvisAudio';
+import { NEWSPAPER_EDITION_THEMES } from '../core/newspaperThemes';
 import type { ReaderSettings, ThemePreference } from '../core/types';
 import { APP_ICON_OPTIONS } from '../utils/appIcon';
 
@@ -147,7 +148,7 @@ export function SettingsDialog({
           <div>
             <div className="field-label">รูปแบบการจัดหน้า (Layout)</div>
             <div className="discover-desc">
-              เลือกอ่านแบบฟีด Feedly หรือแบบหนังสือพิมพ์ 2 หน้าคู่ (Biblio Times)
+              เลือกอ่านแบบฟีดข่าว หรือแบบหนังสือพิมพ์ 2 หน้าคู่ (PaperDuo)
             </div>
           </div>
           <div className="segmented" role="group" aria-label="เลือกรูปแบบการจัดหน้า">
@@ -156,7 +157,7 @@ export function SettingsDialog({
               aria-pressed={readerSettings.layoutMode === 'feedly'}
               onClick={() => onUpdateReaderSettings({ layoutMode: 'feedly' })}
             >
-              ฟีด Feedly
+              ฟีดข่าว
             </button>
             <button
               type="button"
@@ -177,7 +178,7 @@ export function SettingsDialog({
           <div>
             <div className="field-label">สไตล์ธีม (Theme Style)</div>
             <div className="discover-desc">
-              Editorial เขียวมรกตทันสมัย หรือ Newsprint กระดาษหนังสือพิมพ์ฟอนต์ Fraunces
+              Editorial เขียวมรกตทันสมัย หรือ Newsprint กระดาษหนังสือพิมพ์ PaperDuo
             </div>
           </div>
           <div className="segmented" role="group" aria-label="เลือกสไตล์ธีม">
@@ -195,6 +196,55 @@ export function SettingsDialog({
             >
               Newsprint
             </button>
+          </div>
+        </div>
+
+        <div className="paper-theme-picker-section">
+          <div>
+            <div className="field-label">โทนสีหัวหนังสือพิมพ์ (PaperDuo Thai Press)</div>
+            <div className="discover-desc">
+              เลือกสีหัวหนังสือพิมพ์สไตล์ไทยยอดนิยม (เขียวไทยรัฐ, แดงมติชน, น้ำเงินข่าวสด, บานเย็นเดลินิวส์) หรือแบบคลาสสิก
+            </div>
+          </div>
+          <div
+            className="paper-theme-grid"
+            role="radiogroup"
+            aria-label="เลือกโทนสีหัวหนังสือพิมพ์"
+          >
+            {NEWSPAPER_EDITION_THEMES.map((edition) => {
+              const selected = readerSettings.newspaperTheme === edition.id;
+              return (
+                <button
+                  key={edition.id}
+                  id={`btn-settings-paper-theme-${edition.id}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className="paper-theme-card"
+                  data-selected={selected ? 'true' : 'false'}
+                  onClick={() =>
+                    onUpdateReaderSettings({
+                      newspaperTheme: edition.id,
+                      layoutMode: 'newspaper',
+                      themeStyle: 'newspaper',
+                    })
+                  }
+                >
+                  <span
+                    className="paper-theme-swatch-bar"
+                    style={{
+                      background: edition.swatchPrimary,
+                      borderBottomColor: edition.swatchAccent,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <span className="paper-theme-swatch-title">PAPERDUO</span>
+                  </span>
+                  <span className="paper-theme-card-name">{edition.name}</span>
+                  <span className="paper-theme-card-desc">{edition.tagline}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -384,7 +434,7 @@ export function SettingsDialog({
           <div>
             <div className="field-label">อ่านอัตโนมัติเมื่อเลื่อนผ่าน (Mark as Read on Scroll)</div>
             <div className="discover-desc">
-              เก็บสถานะอ่านแล้วทันทีเมื่อสกอลล์ผ่านข่าว ทั้งในแบบ Feedly และหน้าหนังสือพิมพ์
+              เก็บสถานะอ่านแล้วทันทีเมื่อสกอลล์ผ่านข่าว ทั้งในโหมดฟีดข่าวและหน้าหนังสือพิมพ์
             </div>
           </div>
           <div className="segmented" role="group" aria-label="เปิดปิดการอ่านอัตโนมัติเมื่อเลื่อนผ่าน">
@@ -467,7 +517,7 @@ export function SettingsDialog({
 
         <div className="settings-row">
           <div>
-            <div className="field-label">โทนกระดาษหน้าอ่านข่าว (โหมด Feedly)</div>
+            <div className="field-label">โทนกระดาษหน้าอ่านข่าว (โหมดฟีดข่าว)</div>
             <div className="discover-desc">โทนซีเปียช่วยลดแสงจ้าเมื่ออ่านบทความยาว</div>
           </div>
           <div className="segmented" role="group" aria-label="เลือกโทนกระดาษ">

@@ -285,8 +285,8 @@ export function FeedListPane({
               type="button"
               className="icon-btn"
               id="btn-switch-to-newspaper"
-              aria-label="สลับเป็นมุมมองหนังสือพิมพ์ (Biblio Times)"
-              title="อ่านแบบหนังสือพิมพ์ (Biblio Times)"
+              aria-label="สลับเป็นมุมมองหนังสือพิมพ์ (PaperDuo)"
+              title="อ่านแบบหนังสือพิมพ์ (PaperDuo)"
               onClick={onSwitchToNewspaper}
             >
               <Newspaper size={18} aria-hidden="true" />

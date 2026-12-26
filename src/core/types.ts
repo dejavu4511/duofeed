@@ -53,6 +53,12 @@ export interface NormalizedFeedResponse {
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type AppThemeStyle = 'editorial' | 'newspaper';
+export type NewspaperEditionTheme =
+  | 'classic'
+  | 'thairath'
+  | 'matichon'
+  | 'khaosod'
+  | 'dailynews';
 export type AppLayoutMode = 'feedly' | 'newspaper';
 export type PhotoStyle = 'color' | 'halftone';
 export type MenuSidePreference = 'auto' | 'right' | 'left';
@@ -69,6 +75,7 @@ export interface ReaderSettings {
   paper: ReaderPaper;
   density: FeedDensity;
   themeStyle: AppThemeStyle;
+  newspaperTheme: NewspaperEditionTheme;
   layoutMode: AppLayoutMode;
   photoStyle: PhotoStyle;
   autoMarkReadOnScroll: boolean;

@@ -637,7 +637,7 @@ export function FeedManagerDialog({
               onDrop={handleDropOpml}
             >
               <Upload size={26} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-              <div style={{ fontWeight: 600 }}>นำเข้าฟีดจาก Feedly / แอป RSS อื่น</div>
+              <div style={{ fontWeight: 600 }}>นำเข้าฟีดจากแอปอ่านข่าวอื่น (OPML)</div>
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                 กดเลือกไฟล์ .opml หรือ .xml (หรือลากไฟล์มาวาง) รองรับ iOS Files / iPhone Duo
               </p>
