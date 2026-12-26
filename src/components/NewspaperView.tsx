@@ -270,55 +270,9 @@ export function NewspaperView({
 
         <div className="paper-story-scroll" ref={storyScrollRef}>
           <div className="paper-story-sheet">
-        <div className="paper-story-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button
-              type="button"
-              className="paper-action-pill"
-              id={compactMode ? 'btn-reader-back' : 'btn-paper-close-story'}
-              onClick={onCloseArticle}
-            >
-              {compactMode ? (
-                <>
-                  <ArrowLeft size={15} aria-hidden="true" />
-                  กลับหน้าหนึ่ง
-                </>
-              ) : (
-                <>
-                  <X size={15} aria-hidden="true" />
-                  กลับสู่หน้าสอง
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="ข่าวก่อนหน้า"
-              disabled={activeIndex <= 0}
-              style={{ opacity: activeIndex <= 0 ? 0.35 : 1 }}
-              onClick={() => {
-                if (activeIndex > 0) onSelectArticle(articles[activeIndex - 1]);
-              }}
-            >
-              <ChevronUp size={17} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="ข่าวถัดไป"
-              disabled={activeIndex < 0 || activeIndex >= articles.length - 1}
-              style={{
-                opacity: activeIndex < 0 || activeIndex >= articles.length - 1 ? 0.35 : 1,
-              }}
-              onClick={() => {
-                if (activeIndex >= 0 && activeIndex < articles.length - 1) {
-                  onSelectArticle(articles[activeIndex + 1]);
-                }
-              }}
-            >
-              <ChevronDown size={17} aria-hidden="true" />
-            </button>
-            {storyTranslation.isForeign && (
+        {hasSideRail && compactMode ? (
+          <div className="paper-story-bar" data-rail-compact="true">
+            {storyTranslation.isForeign ? (
               <div
                 className="translate-switcher"
                 role="group"
@@ -340,11 +294,11 @@ export function NewspaperView({
                   onClick={() => storyTranslation.selectViewMode('thai')}
                 >
                   {storyTranslation.isTranslating && storyTranslation.viewMode === 'thai' ? (
-                    <Loader2 size={13} className="spin" aria-hidden="true" />
+                    <Loader2 size={12} className="spin" aria-hidden="true" />
                   ) : (
-                    <Languages size={13} aria-hidden="true" />
+                    <Languages size={12} aria-hidden="true" />
                   )}
-                  แปลไทย
+                  ไทย
                 </button>
                 <button
                   type="button"
@@ -356,67 +310,192 @@ export function NewspaperView({
                   2 ภาษา
                 </button>
               </div>
+            ) : (
+              <span className="story-bar-caption">ขนาดตัวอักษร</span>
             )}
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="ลดขนาดตัวอักษร"
-              onClick={() =>
-                onUpdateSettings({
-                  fontSize: Math.max(14, readerSettings.fontSize - 1),
-                })
-              }
-            >
-              <Minus size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="เพิ่มขนาดตัวอักษร"
-              onClick={() =>
-                onUpdateSettings({
-                  fontSize: Math.min(23, readerSettings.fontSize + 1),
-                })
-              }
-            >
-              <Plus size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="paper-action-pill"
-              aria-pressed={isSaved}
-              onClick={() => onToggleSave(story.id)}
-            >
-              <Bookmark
-                size={14}
-                style={isSaved ? { fill: 'currentColor' } : undefined}
-                aria-hidden="true"
-              />
-              {isSaved ? 'ตัดเก็บแล้ว' : 'ตัดเก็บ'}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'ทำเครื่องหมายว่าอ่านแล้ว'}
-              aria-pressed={isRead}
-              onClick={() => onToggleRead(story.id)}
-            >
-              <Check size={16} aria-hidden="true" />
-            </button>
-            <a
-              href={story.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="icon-btn"
-              aria-label="เปิดต้นฉบับบนเว็บ"
-            >
-              <ExternalLink size={15} aria-hidden="true" />
-            </a>
+            <div className="font-size-stepper" role="group" aria-label="ปรับขนาดตัวอักษร">
+              <button
+                type="button"
+                aria-label="ลดขนาดตัวอักษร"
+                onClick={() =>
+                  onUpdateSettings({
+                    fontSize: Math.max(14, readerSettings.fontSize - 1),
+                  })
+                }
+              >
+                <Minus size={13} aria-hidden="true" />
+              </button>
+              <span className="font-size-value" aria-live="polite">
+                {readerSettings.fontSize}
+              </span>
+              <button
+                type="button"
+                aria-label="เพิ่มขนาดตัวอักษร"
+                onClick={() =>
+                  onUpdateSettings({
+                    fontSize: Math.min(23, readerSettings.fontSize + 1),
+                  })
+                }
+              >
+                <Plus size={13} aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="paper-story-bar">
+            <div className="paper-story-bar-group">
+              <button
+                type="button"
+                className="paper-action-pill"
+                id={compactMode ? 'btn-reader-back' : 'btn-paper-close-story'}
+                onClick={onCloseArticle}
+              >
+                {compactMode ? (
+                  <>
+                    <ArrowLeft size={15} aria-hidden="true" />
+                    กลับหน้าหนึ่ง
+                  </>
+                ) : (
+                  <>
+                    <X size={15} aria-hidden="true" />
+                    กลับหน้าสอง
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="ข่าวก่อนหน้า"
+                disabled={activeIndex <= 0}
+                style={{ opacity: activeIndex <= 0 ? 0.35 : 1 }}
+                onClick={() => {
+                  if (activeIndex > 0) onSelectArticle(articles[activeIndex - 1]);
+                }}
+              >
+                <ChevronUp size={17} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="ข่าวถัดไป"
+                disabled={activeIndex < 0 || activeIndex >= articles.length - 1}
+                style={{
+                  opacity: activeIndex < 0 || activeIndex >= articles.length - 1 ? 0.35 : 1,
+                }}
+                onClick={() => {
+                  if (activeIndex >= 0 && activeIndex < articles.length - 1) {
+                    onSelectArticle(articles[activeIndex + 1]);
+                  }
+                }}
+              >
+                <ChevronDown size={17} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="paper-story-bar-group">
+              {storyTranslation.isForeign && (
+                <div
+                  className="translate-switcher"
+                  role="group"
+                  aria-label="แปลภาษาบทความนี้"
+                >
+                  <button
+                    type="button"
+                    id="btn-paper-translate-original"
+                    aria-pressed={storyTranslation.viewMode === 'original'}
+                    onClick={() => storyTranslation.selectViewMode('original')}
+                  >
+                    ต้นฉบับ
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-paper-translate-thai"
+                    aria-pressed={storyTranslation.viewMode === 'thai'}
+                    disabled={storyTranslation.isTranslating}
+                    onClick={() => storyTranslation.selectViewMode('thai')}
+                  >
+                    {storyTranslation.isTranslating && storyTranslation.viewMode === 'thai' ? (
+                      <Loader2 size={12} className="spin" aria-hidden="true" />
+                    ) : (
+                      <Languages size={12} aria-hidden="true" />
+                    )}
+                    ไทย
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-paper-translate-bilingual"
+                    aria-pressed={storyTranslation.viewMode === 'bilingual'}
+                    disabled={storyTranslation.isTranslating}
+                    onClick={() => storyTranslation.selectViewMode('bilingual')}
+                  >
+                    2 ภาษา
+                  </button>
+                </div>
+              )}
+
+              <div className="font-size-stepper" role="group" aria-label="ปรับขนาดตัวอักษร">
+                <button
+                  type="button"
+                  aria-label="ลดขนาดตัวอักษร"
+                  onClick={() =>
+                    onUpdateSettings({
+                      fontSize: Math.max(14, readerSettings.fontSize - 1),
+                    })
+                  }
+                >
+                  <Minus size={13} aria-hidden="true" />
+                </button>
+                <span className="font-size-value" aria-live="polite">
+                  {readerSettings.fontSize}
+                </span>
+                <button
+                  type="button"
+                  aria-label="เพิ่มขนาดตัวอักษร"
+                  onClick={() =>
+                    onUpdateSettings({
+                      fontSize: Math.min(23, readerSettings.fontSize + 1),
+                    })
+                  }
+                >
+                  <Plus size={13} aria-hidden="true" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="paper-action-pill"
+                aria-pressed={isSaved}
+                onClick={() => onToggleSave(story.id)}
+              >
+                <Bookmark
+                  size={14}
+                  style={isSaved ? { fill: 'currentColor' } : undefined}
+                  aria-hidden="true"
+                />
+                {isSaved ? 'ตัดเก็บแล้ว' : 'ตัดเก็บ'}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'ทำเครื่องหมายว่าอ่านแล้ว'}
+                aria-pressed={isRead}
+                onClick={() => onToggleRead(story.id)}
+              >
+                <Check size={16} aria-hidden="true" />
+              </button>
+              <a
+                href={story.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="icon-btn"
+                aria-label="เปิดต้นฉบับบนเว็บ"
+              >
+                <ExternalLink size={15} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        )}
 
         <article
           className="paper-story-article"
@@ -448,9 +527,9 @@ export function NewspaperView({
           </div>
 
           {storyTranslation.isTranslating && (
-            <div className="translate-status-bar" role="status">
+            <div className="translate-status-bar translate-status-loading" role="status">
               <Loader2 size={14} className="spin" aria-hidden="true" />
-              กำลังแปลบทความเป็นภาษาไทย...
+              <span>กำลังแปลบทความเป็นภาษาไทย...</span>
             </div>
           )}
 

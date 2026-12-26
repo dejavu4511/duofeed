@@ -797,6 +797,7 @@ export function App() {
                   isRead={activeArticle ? readIds.has(activeArticle.id) : false}
                   isSaved={activeArticle ? savedIds.has(activeArticle.id) : false}
                   isCompact={true}
+                  hasSideRail={hasSideRail}
                   hasPrev={activeIndex > 0}
                   hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
                   settings={readerSettings}

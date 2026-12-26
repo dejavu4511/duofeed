@@ -27,6 +27,7 @@ interface ArticleReaderPaneProps {
   isRead: boolean;
   isSaved: boolean;
   isCompact: boolean;
+  hasSideRail?: boolean;
   hasPrev: boolean;
   hasNext: boolean;
   settings: ReaderSettings;
@@ -44,6 +45,7 @@ export function ArticleReaderPane({
   isRead,
   isSaved,
   isCompact,
+  hasSideRail = false,
   hasPrev,
   hasNext,
   settings,
@@ -162,43 +164,9 @@ export function ArticleReaderPane({
         </div>
       )}
 
-      <header className="reader-toolbar">
-        <div className="reader-toolbar-group">
-          {isCompact && (
-            <button
-              type="button"
-              className="back-btn"
-              id="btn-reader-back"
-              onClick={onBack}
-            >
-              <ArrowLeft size={17} aria-hidden="true" />
-              รายการข่าว
-            </button>
-          )}
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="บทความก่อนหน้า (ปุ่ม K)"
-            title="บทความก่อนหน้า (K)"
-            disabled={!hasPrev}
-            onClick={onPrev}
-            style={{ opacity: hasPrev ? 1 : 0.35 }}
-          >
-            <ChevronUp size={18} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="บทความถัดไป (ปุ่ม J)"
-            title="บทความถัดไป (J)"
-            disabled={!hasNext}
-            onClick={onNext}
-            style={{ opacity: hasNext ? 1 : 0.35 }}
-          >
-            <ChevronDown size={18} aria-hidden="true" />
-          </button>
-
-          {translation.isForeign && (
+      {isCompact && hasSideRail ? (
+        <header className="reader-toolbar" data-rail-compact="true">
+          {translation.isForeign ? (
             <div
               className="translate-switcher"
               role="group"
@@ -220,11 +188,11 @@ export function ArticleReaderPane({
                 onClick={() => translation.selectViewMode('thai')}
               >
                 {translation.isTranslating && translation.viewMode === 'thai' ? (
-                  <Loader2 size={13} className="spin" aria-hidden="true" />
+                  <Loader2 size={12} className="spin" aria-hidden="true" />
                 ) : (
-                  <Languages size={13} aria-hidden="true" />
+                  <Languages size={12} aria-hidden="true" />
                 )}
-                แปลไทย
+                ไทย
               </button>
               <button
                 type="button"
@@ -236,110 +204,251 @@ export function ArticleReaderPane({
                 2 ภาษา
               </button>
             </div>
+          ) : (
+            <span className="story-bar-caption">การอ่าน</span>
           )}
-        </div>
 
-        <div className="reader-toolbar-group">
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="ลดขนาดตัวอักษร"
-            title="ลดขนาดตัวอักษร"
-            onClick={() =>
-              onUpdateSettings({ fontSize: Math.max(14, settings.fontSize - 1) })
-            }
-          >
-            <Minus size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="เพิ่มขนาดตัวอักษร"
-            title="เพิ่มขนาดตัวอักษร"
-            onClick={() =>
-              onUpdateSettings({ fontSize: Math.min(23, settings.fontSize + 1) })
-            }
-          >
-            <Plus size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={
-              settings.fontFamily === 'sans'
-                ? 'เปลี่ยนเป็นฟอนต์มีหัว (Serif)'
-                : 'เปลี่ยนเป็นฟอนต์ไม่มีหัว (Sans)'
-            }
-            aria-pressed={settings.fontFamily === 'serif'}
-            title="สลับฟอนต์ Sans / Serif"
-            onClick={() =>
-              onUpdateSettings({
-                fontFamily: settings.fontFamily === 'sans' ? 'serif' : 'sans',
-              })
-            }
-          >
-            <Type size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="secondary-btn"
-            style={{ padding: '4px 10px', fontSize: '0.78rem' }}
-            aria-pressed={settings.paper === 'sepia'}
-            onClick={() =>
-              onUpdateSettings({
-                paper: settings.paper === 'sepia' ? 'default' : 'sepia',
-              })
-            }
-          >
-            {settings.paper === 'sepia' ? 'กระดาษซีเปีย' : 'กระดาษปกติ'}
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'ทำเครื่องหมายว่าอ่านแล้ว'}
-            aria-pressed={isRead}
-            title={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'อ่านแล้ว'}
-            onClick={onToggleRead}
-          >
-            {isRead ? (
-              <CircleCheck size={18} aria-hidden="true" />
-            ) : (
-              <Circle size={18} aria-hidden="true" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={isSaved ? 'นำออกจากรายการบันทึกไว้' : 'บันทึกไว้อ่านทีหลัง'}
-            aria-pressed={isSaved}
-            title={isSaved ? 'บันทึกไว้แล้ว' : 'บันทึกไว้อ่านทีหลัง (S)'}
-            onClick={onToggleSave}
-          >
-            <Bookmark
-              size={18}
-              style={
-                isSaved
-                  ? { color: 'var(--bookmark-gold)', fill: 'currentColor' }
-                  : undefined
+          <div className="reader-toolbar-group" style={{ flexWrap: 'nowrap' }}>
+            <div className="font-size-stepper" role="group" aria-label="ปรับขนาดตัวอักษร">
+              <button
+                type="button"
+                aria-label="ลดขนาดตัวอักษร"
+                onClick={() =>
+                  onUpdateSettings({ fontSize: Math.max(14, settings.fontSize - 1) })
+                }
+              >
+                <Minus size={13} aria-hidden="true" />
+              </button>
+              <span className="font-size-value" aria-live="polite">
+                {settings.fontSize}
+              </span>
+              <button
+                type="button"
+                aria-label="เพิ่มขนาดตัวอักษร"
+                onClick={() =>
+                  onUpdateSettings({ fontSize: Math.min(23, settings.fontSize + 1) })
+                }
+              >
+                <Plus size={13} aria-hidden="true" />
+              </button>
+            </div>
+            <button
+              type="button"
+              className="icon-btn reader-compact-icon-btn"
+              aria-label={
+                settings.fontFamily === 'sans'
+                  ? 'เปลี่ยนเป็นฟอนต์มีหัว (Serif)'
+                  : 'เปลี่ยนเป็นฟอนต์ไม่มีหัว (Sans)'
               }
-              aria-hidden="true"
-            />
-          </button>
+              aria-pressed={settings.fontFamily === 'serif'}
+              title="สลับฟอนต์ Sans / Serif"
+              onClick={() =>
+                onUpdateSettings({
+                  fontFamily: settings.fontFamily === 'sans' ? 'serif' : 'sans',
+                })
+              }
+            >
+              <Type size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn reader-compact-icon-btn"
+              aria-label={settings.paper === 'sepia' ? 'เปลี่ยนเป็นกระดาษปกติ' : 'เปลี่ยนเป็นกระดาษซีเปีย'}
+              aria-pressed={settings.paper === 'sepia'}
+              title={settings.paper === 'sepia' ? 'กระดาษซีเปีย' : 'กระดาษปกติ'}
+              onClick={() =>
+                onUpdateSettings({
+                  paper: settings.paper === 'sepia' ? 'default' : 'sepia',
+                })
+              }
+            >
+              <span className="paper-swatch" data-sepia={settings.paper === 'sepia'} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header className="reader-toolbar">
+          <div className="reader-toolbar-group">
+            {isCompact && (
+              <button
+                type="button"
+                className="back-btn"
+                id="btn-reader-back"
+                onClick={onBack}
+              >
+                <ArrowLeft size={17} aria-hidden="true" />
+                รายการข่าว
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="บทความก่อนหน้า (ปุ่ม K)"
+              title="บทความก่อนหน้า (K)"
+              disabled={!hasPrev}
+              onClick={onPrev}
+              style={{ opacity: hasPrev ? 1 : 0.35 }}
+            >
+              <ChevronUp size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="บทความถัดไป (ปุ่ม J)"
+              title="บทความถัดไป (J)"
+              disabled={!hasNext}
+              onClick={onNext}
+              style={{ opacity: hasNext ? 1 : 0.35 }}
+            >
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
 
-          <a
-            href={article.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="icon-btn"
-            aria-label="เปิดบทความต้นฉบับในแท็บใหม่"
-            title="เปิดบทความต้นฉบับ (V)"
-          >
-            <ExternalLink size={17} aria-hidden="true" />
-          </a>
-        </div>
-      </header>
+            {translation.isForeign && (
+              <div
+                className="translate-switcher"
+                role="group"
+                aria-label="แปลภาษาบทความนี้"
+              >
+                <button
+                  type="button"
+                  id="btn-translate-original"
+                  aria-pressed={translation.viewMode === 'original'}
+                  onClick={() => translation.selectViewMode('original')}
+                >
+                  ต้นฉบับ
+                </button>
+                <button
+                  type="button"
+                  id="btn-translate-thai"
+                  aria-pressed={translation.viewMode === 'thai'}
+                  disabled={translation.isTranslating}
+                  onClick={() => translation.selectViewMode('thai')}
+                >
+                  {translation.isTranslating && translation.viewMode === 'thai' ? (
+                    <Loader2 size={12} className="spin" aria-hidden="true" />
+                  ) : (
+                    <Languages size={12} aria-hidden="true" />
+                  )}
+                  ไทย
+                </button>
+                <button
+                  type="button"
+                  id="btn-translate-bilingual"
+                  aria-pressed={translation.viewMode === 'bilingual'}
+                  disabled={translation.isTranslating}
+                  onClick={() => translation.selectViewMode('bilingual')}
+                >
+                  2 ภาษา
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="reader-toolbar-group">
+            <div className="font-size-stepper" role="group" aria-label="ปรับขนาดตัวอักษร">
+              <button
+                type="button"
+                aria-label="ลดขนาดตัวอักษร"
+                title="ลดขนาดตัวอักษร"
+                onClick={() =>
+                  onUpdateSettings({ fontSize: Math.max(14, settings.fontSize - 1) })
+                }
+              >
+                <Minus size={13} aria-hidden="true" />
+              </button>
+              <span className="font-size-value" aria-live="polite">
+                {settings.fontSize}
+              </span>
+              <button
+                type="button"
+                aria-label="เพิ่มขนาดตัวอักษร"
+                title="เพิ่มขนาดตัวอักษร"
+                onClick={() =>
+                  onUpdateSettings({ fontSize: Math.min(23, settings.fontSize + 1) })
+                }
+              >
+                <Plus size={13} aria-hidden="true" />
+              </button>
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={
+                settings.fontFamily === 'sans'
+                  ? 'เปลี่ยนเป็นฟอนต์มีหัว (Serif)'
+                  : 'เปลี่ยนเป็นฟอนต์ไม่มีหัว (Sans)'
+              }
+              aria-pressed={settings.fontFamily === 'serif'}
+              title="สลับฟอนต์ Sans / Serif"
+              onClick={() =>
+                onUpdateSettings({
+                  fontFamily: settings.fontFamily === 'sans' ? 'serif' : 'sans',
+                })
+              }
+            >
+              <Type size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="secondary-btn"
+              style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+              aria-pressed={settings.paper === 'sepia'}
+              onClick={() =>
+                onUpdateSettings({
+                  paper: settings.paper === 'sepia' ? 'default' : 'sepia',
+                })
+              }
+            >
+              {settings.paper === 'sepia' ? 'กระดาษซีเปีย' : 'กระดาษปกติ'}
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'ทำเครื่องหมายว่าอ่านแล้ว'}
+              aria-pressed={isRead}
+              title={isRead ? 'ทำเครื่องหมายว่ายังไม่อ่าน' : 'อ่านแล้ว'}
+              onClick={onToggleRead}
+            >
+              {isRead ? (
+                <CircleCheck size={18} aria-hidden="true" />
+              ) : (
+                <Circle size={18} aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={isSaved ? 'นำออกจากรายการบันทึกไว้' : 'บันทึกไว้อ่านทีหลัง'}
+              aria-pressed={isSaved}
+              title={isSaved ? 'บันทึกไว้แล้ว' : 'บันทึกไว้อ่านทีหลัง (S)'}
+              onClick={onToggleSave}
+            >
+              <Bookmark
+                size={18}
+                style={
+                  isSaved
+                    ? { color: 'var(--bookmark-gold)', fill: 'currentColor' }
+                    : undefined
+                }
+                aria-hidden="true"
+              />
+            </button>
+
+            <a
+              href={article.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="icon-btn"
+              aria-label="เปิดบทความต้นฉบับในแท็บใหม่"
+              title="เปิดบทความต้นฉบับ (V)"
+            >
+              <ExternalLink size={17} aria-hidden="true" />
+            </a>
+          </div>
+        </header>
+      )}
 
       <div className="reader-scroll" ref={scrollRef}>
         <article
@@ -378,9 +487,9 @@ export function ArticleReaderPane({
           )}
 
           {translation.isTranslating && (
-            <div className="translate-status-bar" role="status">
+            <div className="translate-status-bar translate-status-loading" role="status">
               <Loader2 size={14} className="spin" aria-hidden="true" />
-              กำลังแปลบทความเป็นภาษาไทย...
+              <span>กำลังแปลบทความเป็นภาษาไทย...</span>
             </div>
           )}
 
