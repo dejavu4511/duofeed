@@ -10,12 +10,15 @@ import {
   Circle,
   CircleCheck,
   ExternalLink,
+  Languages,
+  Loader2,
   Minus,
   Plus,
   Type,
 } from 'lucide-react';
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, ReaderSettings } from '../core/types';
+import type { ArticleTranslationController } from '../hooks/useArticleTranslation';
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { safeRenderArticleHtml } from '../utils/sanitize';
 
@@ -27,6 +30,7 @@ interface ArticleReaderPaneProps {
   hasPrev: boolean;
   hasNext: boolean;
   settings: ReaderSettings;
+  translation: ArticleTranslationController;
   onBack: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -43,6 +47,7 @@ export function ArticleReaderPane({
   hasPrev,
   hasNext,
   settings,
+  translation,
   onBack,
   onPrev,
   onNext,
@@ -53,6 +58,7 @@ export function ArticleReaderPane({
   const sheetRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastArticleIdRef = useRef<string | null>(null);
 
   const gesture = usePushBackGesture({
     sheetRef,
@@ -62,13 +68,25 @@ export function ArticleReaderPane({
     reattachKey: `${article?.id ?? ''}:${isCompact}`,
   });
 
+  const activeHtml =
+    !article
+      ? ''
+      : translation.viewMode === 'thai' && translation.bundle
+        ? translation.bundle.translatedHtml
+        : translation.viewMode === 'bilingual' && translation.bundle
+          ? translation.bundle.bilingualHtml
+          : article.contentHtml;
+
   useEffect(() => {
     const container = contentRef.current;
     if (!container || !article) return;
 
+    const isNewArticle = lastArticleIdRef.current !== article.id;
+    lastArticleIdRef.current = article.id;
+
     let cancelled = false;
-    void safeRenderArticleHtml(container, article.contentHtml, article.link).then(() => {
-      if (!cancelled) {
+    void safeRenderArticleHtml(container, activeHtml, article.link).then(() => {
+      if (!cancelled && isNewArticle) {
         scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       }
     });
@@ -76,7 +94,7 @@ export function ArticleReaderPane({
     return () => {
       cancelled = true;
     };
-  }, [article]);
+  }, [activeHtml, article]);
 
   if (!article) {
     return (
@@ -98,6 +116,12 @@ export function ArticleReaderPane({
   // Avoid duplicating hero image if the article HTML already renders the exact same image URL
   const showHero =
     Boolean(article.imageUrl) && !article.contentHtml.includes(article.imageUrl || '');
+  const isTranslatedActive =
+    translation.viewMode !== 'original' && Boolean(translation.bundle);
+  const displayedTitle =
+    isTranslatedActive && translation.bundle
+      ? translation.bundle.translatedTitle
+      : article.title;
 
   const dragStyle = gesture.isDragging
     ? {
@@ -173,6 +197,46 @@ export function ArticleReaderPane({
           >
             <ChevronDown size={18} aria-hidden="true" />
           </button>
+
+          {translation.isForeign && (
+            <div
+              className="translate-switcher"
+              role="group"
+              aria-label="แปลภาษาบทความนี้"
+            >
+              <button
+                type="button"
+                id="btn-translate-original"
+                aria-pressed={translation.viewMode === 'original'}
+                onClick={() => translation.selectViewMode('original')}
+              >
+                ต้นฉบับ
+              </button>
+              <button
+                type="button"
+                id="btn-translate-thai"
+                aria-pressed={translation.viewMode === 'thai'}
+                disabled={translation.isTranslating}
+                onClick={() => translation.selectViewMode('thai')}
+              >
+                {translation.isTranslating && translation.viewMode === 'thai' ? (
+                  <Loader2 size={13} className="spin" aria-hidden="true" />
+                ) : (
+                  <Languages size={13} aria-hidden="true" />
+                )}
+                แปลไทย
+              </button>
+              <button
+                type="button"
+                id="btn-translate-bilingual"
+                aria-pressed={translation.viewMode === 'bilingual'}
+                disabled={translation.isTranslating}
+                onClick={() => translation.selectViewMode('bilingual')}
+              >
+                2 ภาษา
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="reader-toolbar-group">
@@ -308,7 +372,30 @@ export function ArticleReaderPane({
             <span>ใช้เวลาอ่าน ~{readMins} นาที</span>
           </div>
 
-          <h2 className="reader-title">{article.title}</h2>
+          <h2 className="reader-title">{displayedTitle}</h2>
+          {isTranslatedActive && displayedTitle !== article.title && (
+            <p className="reader-origin-title">{article.title}</p>
+          )}
+
+          {translation.isTranslating && (
+            <div className="translate-status-bar" role="status">
+              <Loader2 size={14} className="spin" aria-hidden="true" />
+              กำลังแปลบทความเป็นภาษาไทย...
+            </div>
+          )}
+
+          {translation.error && (
+            <div className="translate-status-bar translate-status-error" role="alert">
+              <span>แปลไม่สำเร็จ: {translation.error}</span>
+              <button
+                type="button"
+                className="sidebar-note-btn"
+                onClick={() => translation.selectViewMode(settings.translationStyle)}
+              >
+                ลองใหม่
+              </button>
+            </div>
+          )}
 
           {showHero && article.imageUrl && (
             <img

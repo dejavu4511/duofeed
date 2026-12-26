@@ -5,6 +5,7 @@ import {
   Columns2,
   Eye,
   EyeOff,
+  Languages,
   LayoutList,
   Menu,
   Newspaper,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, DuoEnvironment, FeedDensity, SmartFilter } from '../core/types';
+import type { TranslatedHeadline } from '../hooks/useAutoTranslateHeadlines';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 
 interface FeedListPaneProps {
@@ -31,6 +33,10 @@ interface FeedListPaneProps {
   onToggleDensity: () => void;
   autoMarkReadOnScroll: boolean;
   onToggleAutoMarkReadOnScroll: () => void;
+  autoTranslateHeadlines: boolean;
+  onToggleAutoTranslateHeadlines: () => void;
+  translatedHeadlines: Record<string, TranslatedHeadline>;
+  isTranslatingHeadlines: boolean;
   onMarkReadBatch: (ids: string[]) => void;
   scrollResetKey: string;
   isLoading: boolean;
@@ -60,6 +66,10 @@ export function FeedListPane({
   onToggleDensity,
   autoMarkReadOnScroll,
   onToggleAutoMarkReadOnScroll,
+  autoTranslateHeadlines,
+  onToggleAutoTranslateHeadlines,
+  translatedHeadlines,
+  isTranslatingHeadlines,
   onMarkReadBatch,
   scrollResetKey,
   isLoading,
@@ -124,6 +134,25 @@ export function FeedListPane({
             unreadInList > 0 && <span className="nav-count">{unreadInList}</span>
           ) : (
             <div className="toolbar-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              id="btn-toggle-translate-headlines"
+              aria-label={
+                autoTranslateHeadlines
+                  ? 'ปิดการแปลพาดหัวข่าวต่างประเทศอัตโนมัติ'
+                  : 'เปิดการแปลพาดหัวข่าวต่างประเทศอัตโนมัติ'
+              }
+              aria-pressed={autoTranslateHeadlines}
+              title={
+                autoTranslateHeadlines
+                  ? 'แปลพาดหัวข่าวต่างประเทศอัตโนมัติ (เปิดอยู่ — กดเพื่อปิด)'
+                  : 'แปลพาดหัวข่าวต่างประเทศอัตโนมัติ (ปิดอยู่ — กดเพื่อเปิด)'
+              }
+              onClick={onToggleAutoTranslateHeadlines}
+            >
+              <Languages size={18} aria-hidden="true" />
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -250,6 +279,12 @@ export function FeedListPane({
               : `${articles.length} บทความ${lastUpdatedAt ? ` · ${formatRelativeTimeThai(lastUpdatedAt)}` : ''}`}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {autoTranslateHeadlines && (
+              <span className="scroll-read-pill" title="แปลพาดหัวข่าวต่างประเทศเป็นภาษาไทยอัตโนมัติ">
+                <Languages size={11} aria-hidden="true" />
+                {isTranslatingHeadlines ? 'กำลังแปลพาดหัว...' : 'แปลไทย'}
+              </span>
+            )}
             {autoMarkReadOnScroll && (
               <span className="scroll-read-pill" title="เลื่อนผ่านข่าวเพื่อเก็บสถานะอ่านแล้วอัตโนมัติ">
                 <Eye size={11} aria-hidden="true" />
@@ -305,6 +340,13 @@ export function FeedListPane({
               const isSaved = savedIds.has(article.id);
               const isSelected = selectedArticleId === article.id;
               const showThumb = density === 'magazine' && Boolean(article.imageUrl);
+              const translated = autoTranslateHeadlines
+                ? translatedHeadlines[article.id]
+                : undefined;
+              const displayTitle = translated?.title || article.title;
+              const displaySummary = translated?.summary || article.summary;
+              const showOriginTitle =
+                Boolean(translated?.title) && translated?.title !== article.title;
 
               return (
                 <button
@@ -348,10 +390,13 @@ export function FeedListPane({
                       )}
                     </div>
 
-                    <div className="article-card-title">{article.title}</div>
+                    <div className="article-card-title">{displayTitle}</div>
+                    {showOriginTitle && (
+                      <div className="article-card-origin-title">{article.title}</div>
+                    )}
 
-                    {density === 'magazine' && article.summary && (
-                      <p className="article-card-summary">{article.summary}</p>
+                    {density === 'magazine' && displaySummary && (
+                      <p className="article-card-summary">{displaySummary}</p>
                     )}
                   </div>
 

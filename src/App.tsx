@@ -15,6 +15,8 @@ import {
   storage,
 } from './core/storage';
 import type { Article, FeedSource, ReaderSettings, SmartFilter } from './core/types';
+import { useArticleTranslation } from './hooks/useArticleTranslation';
+import { useAutoTranslateHeadlines } from './hooks/useAutoTranslateHeadlines';
 import { useDuoPosture } from './hooks/useDuoPosture';
 import { useTheme } from './hooks/useTheme';
 
@@ -604,6 +606,14 @@ export function App() {
     ? filteredArticles.findIndex((a) => a.id === railArticle.id)
     : -1;
 
+  const { translatedMap: translatedHeadlines, isTranslating: isTranslatingHeadlines } =
+    useAutoTranslateHeadlines(filteredArticles, readerSettings.autoTranslateHeadlines);
+
+  const activeArticleTranslation = useArticleTranslation(
+    railArticle,
+    readerSettings.translationStyle,
+  );
+
   const desktopSidebar =
     duoEnv.mode === 'desktop' ? (
       <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
@@ -661,6 +671,8 @@ export function App() {
             scrollResetKey={scrollResetKey}
             readerSettings={readerSettings}
             onUpdateSettings={handleUpdateReaderSettings}
+            translatedHeadlines={translatedHeadlines}
+            storyTranslation={activeArticleTranslation}
             duoEnv={duoEnv}
             menuSide={effectiveMenuSide}
             hasSideRail={hasSideRail}
@@ -706,6 +718,14 @@ export function App() {
                   autoMarkReadOnScroll: !readerSettings.autoMarkReadOnScroll,
                 })
               }
+              autoTranslateHeadlines={readerSettings.autoTranslateHeadlines}
+              onToggleAutoTranslateHeadlines={() =>
+                handleUpdateReaderSettings({
+                  autoTranslateHeadlines: !readerSettings.autoTranslateHeadlines,
+                })
+              }
+              translatedHeadlines={translatedHeadlines}
+              isTranslatingHeadlines={isTranslatingHeadlines}
               onMarkReadBatch={handleMarkReadBatch}
               scrollResetKey={scrollResetKey}
               isLoading={isLoading}
@@ -743,6 +763,7 @@ export function App() {
                 hasPrev={activeIndex > 0}
                 hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
                 settings={readerSettings}
+                translation={activeArticleTranslation}
                 onBack={() => setCompactView('list')}
                 onPrev={() => {
                   if (activeIndex > 0) handleSelectArticle(filteredArticles[activeIndex - 1]);
@@ -774,6 +795,7 @@ export function App() {
                   hasPrev={activeIndex > 0}
                   hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
                   settings={readerSettings}
+                  translation={activeArticleTranslation}
                   onBack={() => setCompactView('list')}
                   onPrev={() => {
                     if (activeIndex > 0) handleSelectArticle(filteredArticles[activeIndex - 1]);
@@ -814,6 +836,10 @@ export function App() {
           isCurrentSaved={railArticle ? savedIds.has(railArticle.id) : false}
           isCurrentRead={railArticle ? readIds.has(railArticle.id) : false}
           currentArticleLink={railArticle?.link ?? null}
+          canTranslate={activeArticleTranslation.isForeign}
+          translationMode={activeArticleTranslation.viewMode}
+          isTranslating={activeArticleTranslation.isTranslating}
+          onCycleTranslate={activeArticleTranslation.cycleViewMode}
           onOpenDrawer={openDrawer}
           onToggleLayout={() => {
             if (isNewspaperLayout) {

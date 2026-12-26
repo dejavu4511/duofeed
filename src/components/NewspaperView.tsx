@@ -11,7 +11,9 @@ import {
   Eye,
   EyeOff,
   Image as ImageIcon,
+  Languages,
   LayoutList,
+  Loader2,
   Menu,
   Minus,
   Plus,
@@ -28,6 +30,8 @@ import type {
   ReaderSettings,
   SmartFilter,
 } from '../core/types';
+import type { ArticleTranslationController } from '../hooks/useArticleTranslation';
+import type { TranslatedHeadline } from '../hooks/useAutoTranslateHeadlines';
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
@@ -52,6 +56,8 @@ interface NewspaperViewProps {
   scrollResetKey: string;
   readerSettings: ReaderSettings;
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
+  translatedHeadlines: Record<string, TranslatedHeadline>;
+  storyTranslation: ArticleTranslationController;
   duoEnv: DuoEnvironment;
   menuSide: 'left' | 'right';
   hasSideRail: boolean;
@@ -94,6 +100,8 @@ export function NewspaperView({
   scrollResetKey,
   readerSettings,
   onUpdateSettings,
+  translatedHeadlines,
+  storyTranslation,
   duoEnv,
   menuSide,
   hasSideRail,
@@ -108,6 +116,7 @@ export function NewspaperView({
   const storyScrollRef = useRef<HTMLDivElement>(null);
   const leftPageRef = useRef<HTMLElement>(null);
   const rightPageRef = useRef<HTMLDivElement>(null);
+  const lastStoryIdRef = useRef<string | null>(null);
 
   const folders = useMemo(
     () => Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป'))),
@@ -115,6 +124,16 @@ export function NewspaperView({
   );
 
   const dateLine = useMemo(() => formatThaiNewspaperDate(), []);
+
+  const tTitle = (story: Article) =>
+    readerSettings.autoTranslateHeadlines
+      ? translatedHeadlines[story.id]?.title || story.title
+      : story.title;
+
+  const tSummary = (story: Article) =>
+    readerSettings.autoTranslateHeadlines
+      ? translatedHeadlines[story.id]?.summary || story.summary
+      : story.summary;
 
   const storyGesture = usePushBackGesture({
     sheetRef: storySheetRef,
@@ -124,21 +143,30 @@ export function NewspaperView({
     reattachKey: `${selectedArticle?.id ?? ''}:${duoEnv.mode === 'compact'}`,
   });
 
+  const activeStoryHtml =
+    !selectedArticle
+      ? ''
+      : storyTranslation.viewMode === 'thai' && storyTranslation.bundle
+        ? storyTranslation.bundle.translatedHtml
+        : storyTranslation.viewMode === 'bilingual' && storyTranslation.bundle
+          ? storyTranslation.bundle.bilingualHtml
+          : selectedArticle.contentHtml;
+
   useEffect(() => {
     const container = storyBodyRef.current;
     if (!container || !selectedArticle) return;
+    const isNewStory = lastStoryIdRef.current !== selectedArticle.id;
+    lastStoryIdRef.current = selectedArticle.id;
     let cancelled = false;
-    void safeRenderArticleHtml(container, selectedArticle.contentHtml, selectedArticle.link).then(
-      () => {
-        if (!cancelled) {
-          storyScrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        }
-      },
-    );
+    void safeRenderArticleHtml(container, activeStoryHtml, selectedArticle.link).then(() => {
+      if (!cancelled && isNewStory) {
+        storyScrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [selectedArticle]);
+  }, [activeStoryHtml, selectedArticle]);
 
   const isCompact = duoEnv.mode === 'compact';
   const hasHinge = duoEnv.horizontalSegments >= 2;
@@ -290,6 +318,45 @@ export function NewspaperView({
             >
               <ChevronDown size={17} aria-hidden="true" />
             </button>
+            {storyTranslation.isForeign && (
+              <div
+                className="translate-switcher"
+                role="group"
+                aria-label="แปลภาษาบทความนี้"
+              >
+                <button
+                  type="button"
+                  id="btn-paper-translate-original"
+                  aria-pressed={storyTranslation.viewMode === 'original'}
+                  onClick={() => storyTranslation.selectViewMode('original')}
+                >
+                  ต้นฉบับ
+                </button>
+                <button
+                  type="button"
+                  id="btn-paper-translate-thai"
+                  aria-pressed={storyTranslation.viewMode === 'thai'}
+                  disabled={storyTranslation.isTranslating}
+                  onClick={() => storyTranslation.selectViewMode('thai')}
+                >
+                  {storyTranslation.isTranslating && storyTranslation.viewMode === 'thai' ? (
+                    <Loader2 size={13} className="spin" aria-hidden="true" />
+                  ) : (
+                    <Languages size={13} aria-hidden="true" />
+                  )}
+                  แปลไทย
+                </button>
+                <button
+                  type="button"
+                  id="btn-paper-translate-bilingual"
+                  aria-pressed={storyTranslation.viewMode === 'bilingual'}
+                  disabled={storyTranslation.isTranslating}
+                  onClick={() => storyTranslation.selectViewMode('bilingual')}
+                >
+                  2 ภาษา
+                </button>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -360,7 +427,16 @@ export function NewspaperView({
             <span aria-hidden="true">·</span>
             <span>{story.feedTitle}</span>
           </div>
-          <h2 className="paper-story-headline">{story.title}</h2>
+          <h2 className="paper-story-headline">
+            {storyTranslation.viewMode !== 'original' && storyTranslation.bundle
+              ? storyTranslation.bundle.translatedTitle
+              : tTitle(story)}
+          </h2>
+          {storyTranslation.viewMode !== 'original' &&
+            storyTranslation.bundle &&
+            storyTranslation.bundle.translatedTitle !== story.title && (
+              <p className="reader-origin-title">{story.title}</p>
+            )}
           <div className="paper-byline">
             <span>โดย {story.author}</span>
             <span aria-hidden="true">·</span>
@@ -370,6 +446,28 @@ export function NewspaperView({
             <span aria-hidden="true">·</span>
             <span>อ่าน ~{readMins} นาที</span>
           </div>
+
+          {storyTranslation.isTranslating && (
+            <div className="translate-status-bar" role="status">
+              <Loader2 size={14} className="spin" aria-hidden="true" />
+              กำลังแปลบทความเป็นภาษาไทย...
+            </div>
+          )}
+
+          {storyTranslation.error && (
+            <div className="translate-status-bar translate-status-error" role="alert">
+              <span>แปลไม่สำเร็จ: {storyTranslation.error}</span>
+              <button
+                type="button"
+                className="sidebar-note-btn"
+                onClick={() =>
+                  storyTranslation.selectViewMode(readerSettings.translationStyle)
+                }
+              >
+                ลองใหม่
+              </button>
+            </div>
+          )}
 
           {showHero && story.imageUrl && (
             <figure className="paper-figure" data-photo={readerSettings.photoStyle}>
@@ -458,6 +556,29 @@ export function NewspaperView({
             </div>
 
             <div className="paper-masthead-controls" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-paper-toggle-translate"
+                aria-label={
+                  readerSettings.autoTranslateHeadlines
+                    ? 'ปิดการแปลพาดหัวข่าวต่างประเทศอัตโนมัติ'
+                    : 'เปิดการแปลพาดหัวข่าวต่างประเทศอัตโนมัติ'
+                }
+                aria-pressed={readerSettings.autoTranslateHeadlines}
+                title={
+                  readerSettings.autoTranslateHeadlines
+                    ? 'แปลพาดหัวข่าวต่างประเทศอัตโนมัติ (เปิดอยู่)'
+                    : 'แปลพาดหัวข่าวต่างประเทศอัตโนมัติ (ปิดอยู่)'
+                }
+                onClick={() =>
+                  onUpdateSettings({
+                    autoTranslateHeadlines: !readerSettings.autoTranslateHeadlines,
+                  })
+                }
+              >
+                <Languages size={17} aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 className="icon-btn"
@@ -686,7 +807,7 @@ export function NewspaperView({
                         <span className="paper-read-tick">✓ อ่านแล้ว</span>
                       )}
                     </div>
-                    <h2 className="paper-lead-headline">{leadStory.title}</h2>
+                    <h2 className="paper-lead-headline">{tTitle(leadStory)}</h2>
                     {leadStory.imageUrl && (
                       <figure className="paper-figure" data-photo={readerSettings.photoStyle}>
                         <img
@@ -702,7 +823,7 @@ export function NewspaperView({
                         />
                       </figure>
                     )}
-                    <p className="paper-lead-deck">{leadStory.summary}</p>
+                    <p className="paper-lead-deck">{tSummary(leadStory)}</p>
                     <div className="paper-meta-line">
                       <span>{leadStory.author}</span>
                       <span aria-hidden="true">·</span>
@@ -733,8 +854,8 @@ export function NewspaperView({
                           <span>{story.feedTitle}</span>
                           {readIds.has(story.id) && <span className="paper-read-tick">✓</span>}
                         </div>
-                        <h3 className="paper-sub-headline">{story.title}</h3>
-                        <p className="paper-col-summary">{story.summary}</p>
+                        <h3 className="paper-sub-headline">{tTitle(story)}</h3>
+                        <p className="paper-col-summary">{tSummary(story)}</p>
                         <div className="paper-meta-line">
                           <time dateTime={story.publishedAt}>
                             {formatRelativeTimeThai(story.publishedAt)}
@@ -769,7 +890,7 @@ export function NewspaperView({
                           {formatRelativeTimeThai(story.publishedAt)}
                         </span>
                       </div>
-                      <div className="paper-brief-title">{story.title}</div>
+                      <div className="paper-brief-title">{tTitle(story)}</div>
                     </button>
                   ))}
                 </div>
@@ -830,7 +951,7 @@ export function NewspaperView({
                             <span className="paper-read-tick">✓ อ่านแล้ว</span>
                           )}
                         </div>
-                        <h2 className="paper-right-headline">{rightFeatureStory.title}</h2>
+                        <h2 className="paper-right-headline">{tTitle(rightFeatureStory)}</h2>
                         {rightFeatureStory.imageUrl && (
                           <figure className="paper-figure" data-photo={readerSettings.photoStyle}>
                             <img
@@ -846,7 +967,7 @@ export function NewspaperView({
                             />
                           </figure>
                         )}
-                        <p className="paper-col-summary">{rightFeatureStory.summary}</p>
+                        <p className="paper-col-summary">{tSummary(rightFeatureStory)}</p>
                       </button>
                     </article>
                   )}
@@ -869,8 +990,8 @@ export function NewspaperView({
                               <span>{story.feedTitle}</span>
                               {readIds.has(story.id) && <span className="paper-read-tick">✓</span>}
                             </div>
-                            <h3 className="paper-sub-headline">{story.title}</h3>
-                            <p className="paper-col-summary">{story.summary}</p>
+                            <h3 className="paper-sub-headline">{tTitle(story)}</h3>
+                            <p className="paper-col-summary">{tSummary(story)}</p>
                           </button>
                         </article>
                       ))}
@@ -897,7 +1018,7 @@ export function NewspaperView({
                               {formatRelativeTimeThai(story.publishedAt)}
                             </span>
                           </div>
-                          <div className="paper-brief-title">{story.title}</div>
+                          <div className="paper-brief-title">{tTitle(story)}</div>
                         </button>
                       ))}
                     </div>

@@ -206,6 +206,56 @@ export function SettingsDialog({
 
         <div className="settings-row">
           <div>
+            <div className="field-label">แปลพาดหัวข่าวต่างประเทศอัตโนมัติ (Thai Auto-Translate)</div>
+            <div className="discover-desc">
+              แปลหัวข้อและคำโปรยข่าวภาษาต่างประเทศเป็นภาษาไทยอัตโนมัติทั้งในรายการฟีดและหน้าหนังสือพิมพ์ (ข้ามข่าวภาษาไทย)
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เปิดปิดการแปลพาดหัวอัตโนมัติ">
+            <button
+              type="button"
+              aria-pressed={readerSettings.autoTranslateHeadlines}
+              onClick={() => onUpdateReaderSettings({ autoTranslateHeadlines: true })}
+            >
+              เปิด
+            </button>
+            <button
+              type="button"
+              aria-pressed={!readerSettings.autoTranslateHeadlines}
+              onClick={() => onUpdateReaderSettings({ autoTranslateHeadlines: false })}
+            >
+              ปิด
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
+            <div className="field-label">รูปแบบการแปลในหน้าอ่านข่าว</div>
+            <div className="discover-desc">
+              เลือกเมื่อกดปุ่มแปลไทย: แสดงภาษาไทยล้วน หรือแสดงสองภาษาเทียบทีละย่อหน้า
+            </div>
+          </div>
+          <div className="segmented" role="group" aria-label="เลือกรูปแบบการแปลบทความ">
+            <button
+              type="button"
+              aria-pressed={readerSettings.translationStyle === 'thai'}
+              onClick={() => onUpdateReaderSettings({ translationStyle: 'thai' })}
+            >
+              แปลไทยล้วน
+            </button>
+            <button
+              type="button"
+              aria-pressed={readerSettings.translationStyle === 'bilingual'}
+              onClick={() => onUpdateReaderSettings({ translationStyle: 'bilingual' })}
+            >
+              สองภาษา
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <div>
             <div className="field-label">อ่านอัตโนมัติเมื่อเลื่อนผ่าน (Mark as Read on Scroll)</div>
             <div className="discover-desc">
               เก็บสถานะอ่านแล้วทันทีเมื่อสกอลล์ผ่านข่าว ทั้งในแบบ Feedly และหน้าหนังสือพิมพ์

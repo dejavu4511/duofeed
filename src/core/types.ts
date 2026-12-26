@@ -56,6 +56,7 @@ export type AppThemeStyle = 'editorial' | 'newspaper';
 export type AppLayoutMode = 'feedly' | 'newspaper';
 export type PhotoStyle = 'color' | 'halftone';
 export type MenuSidePreference = 'auto' | 'right' | 'left';
+export type TranslationDisplayMode = 'thai' | 'bilingual';
 export type ReaderPaper = 'default' | 'sepia';
 export type ReaderFont = 'sans' | 'serif';
 export type FeedDensity = 'magazine' | 'compact';
@@ -72,6 +73,8 @@ export interface ReaderSettings {
   autoMarkReadOnScroll: boolean;
   menuSide: MenuSidePreference;
   sideRail: boolean;
+  autoTranslateHeadlines: boolean;
+  translationStyle: TranslationDisplayMode;
 }
 
 export interface DuoEnvironment {

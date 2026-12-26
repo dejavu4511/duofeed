@@ -10,7 +10,9 @@ import {
   Eye,
   EyeOff,
   Image as ImageIcon,
+  Languages,
   LayoutList,
+  Loader2,
   Menu,
   Newspaper,
   RefreshCw,
@@ -18,6 +20,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type { AppLayoutMode, FeedDensity, PhotoStyle } from '../core/types';
+import type { ArticleTranslationView } from '../hooks/useArticleTranslation';
 
 interface DuoSideRailProps {
   edge: 'left' | 'right';
@@ -35,6 +38,10 @@ interface DuoSideRailProps {
   isCurrentSaved: boolean;
   isCurrentRead: boolean;
   currentArticleLink: string | null;
+  canTranslate: boolean;
+  translationMode: ArticleTranslationView;
+  isTranslating: boolean;
+  onCycleTranslate: () => void;
   onOpenDrawer: () => void;
   onToggleLayout: () => void;
   onToggleScrollRead: () => void;
@@ -71,6 +78,10 @@ export function DuoSideRail({
   isCurrentSaved,
   isCurrentRead,
   currentArticleLink,
+  canTranslate,
+  translationMode,
+  isTranslating,
+  onCycleTranslate,
   onOpenDrawer,
   onToggleLayout,
   onToggleScrollRead,
@@ -85,6 +96,15 @@ export function DuoSideRail({
   onToggleSave,
   onToggleRead,
 }: DuoSideRailProps) {
+  const translateLabel =
+    isTranslating
+      ? 'กำลังแปล'
+      : translationMode === 'thai'
+        ? 'แปลไทย'
+        : translationMode === 'bilingual'
+          ? '2 ภาษา'
+          : 'แปลไทย';
+
   return (
     <aside
       className="duo-side-rail"
@@ -109,6 +129,24 @@ export function DuoSideRail({
               <ArrowLeft size={20} aria-hidden="true" />
               <span className="duo-rail-label">กลับ</span>
             </button>
+            {canTranslate && (
+              <button
+                type="button"
+                className="duo-rail-btn"
+                id="rail-btn-translate"
+                aria-label="สลับโหมดแปลไทย / 2 ภาษา / ต้นฉบับ"
+                aria-pressed={translationMode !== 'original'}
+                disabled={isTranslating}
+                onClick={onCycleTranslate}
+              >
+                {isTranslating ? (
+                  <Loader2 size={19} className="spin" aria-hidden="true" />
+                ) : (
+                  <Languages size={19} aria-hidden="true" />
+                )}
+                <span className="duo-rail-label">{translateLabel}</span>
+              </button>
+            )}
             <button
               type="button"
               className="duo-rail-btn"

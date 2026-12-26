@@ -489,6 +489,119 @@ app.post('/api/feeds/batch', async (req, res) => {
   res.json({ results });
 });
 
+const translateCache = new Map();
+const TRANSLATE_SEP = '\n[[[DUOFEED_SEP_9F2A]]]\n';
+
+async function translateChunkGoogleGtx(text, targetLang = 'th') {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
+    targetLang,
+  )}&dt=t&q=${encodeURIComponent(text)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; DuoFeed/1.0)',
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Translate upstream HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    if (!Array.isArray(data) || !Array.isArray(data[0])) {
+      throw new Error('Unexpected translate payload');
+    }
+    return data[0].map((seg) => (Array.isArray(seg) ? String(seg[0] || '') : '')).join('');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function translateTextsGoogleGtx(texts, targetLang = 'th') {
+  const results = new Array(texts.length).fill('');
+  const pending = [];
+
+  for (let i = 0; i < texts.length; i++) {
+    const raw = String(texts[i] ?? '').trim();
+    if (!raw) {
+      results[i] = '';
+      continue;
+    }
+    const cacheKey = `${targetLang}:${raw}`;
+    if (translateCache.has(cacheKey)) {
+      results[i] = translateCache.get(cacheKey);
+    } else {
+      pending.push({ index: i, text: raw, cacheKey });
+    }
+  }
+
+  let cursor = 0;
+  while (cursor < pending.length) {
+    const batch = [];
+    let batchChars = 0;
+    while (cursor < pending.length) {
+      const next = pending[cursor];
+      if (batch.length > 0 && batchChars + next.text.length > 1400) break;
+      batch.push(next);
+      batchChars += next.text.length + TRANSLATE_SEP.length;
+      cursor++;
+      if (batch.length >= 12) break;
+    }
+
+    const joined = batch.map((b) => b.text).join(TRANSLATE_SEP);
+    try {
+      const translatedJoined = await translateChunkGoogleGtx(joined, targetLang);
+      const parts = translatedJoined.split(/\s*\[\[\[DUOFEED_SEP_9F2A\]\]\]\s*/);
+      if (parts.length === batch.length) {
+        for (let j = 0; j < batch.length; j++) {
+          const clean = parts[j].trim();
+          results[batch[j].index] = clean;
+          translateCache.set(batch[j].cacheKey, clean);
+        }
+        continue;
+      }
+    } catch {
+      // Fall through to per-item translation below
+    }
+
+    for (const item of batch) {
+      try {
+        const clean = (await translateChunkGoogleGtx(item.text, targetLang)).trim();
+        results[item.index] = clean;
+        translateCache.set(item.cacheKey, clean);
+      } catch {
+        results[item.index] = item.text;
+      }
+    }
+  }
+
+  return results;
+}
+
+app.post('/api/translate', async (req, res) => {
+  const rawTexts = Array.isArray(req.body?.texts) ? req.body.texts.slice(0, 24) : [];
+  const targetLang =
+    typeof req.body?.targetLang === 'string' && /^[a-z]{2,5}(-[A-Za-z]{2,4})?$/.test(req.body.targetLang)
+      ? req.body.targetLang
+      : 'th';
+
+  if (rawTexts.length === 0) {
+    res.json({ translations: [], provider: 'google-gtx' });
+    return;
+  }
+
+  const texts = rawTexts.map((t) => String(t ?? '').slice(0, 1800));
+  try {
+    const translations = await translateTextsGoogleGtx(texts, targetLang);
+    res.json({ translations, provider: 'google-gtx' });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'ไม่สามารถแปลภาษาได้ในขณะนี้',
+    });
+  }
+});
+
 if (process.env.NODE_ENV === 'production') {
   const distPath = path.resolve(__dirname, '..', 'dist');
   app.use(express.static(distPath));

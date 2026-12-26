@@ -2,6 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 
 export interface Env {
   ASSETS?: Fetcher;
+  AI?: Ai;
 }
 
 const CACHE_TTL_SECONDS = 300; // 5 minutes at Cloudflare Edge
@@ -435,6 +436,175 @@ function jsonResponse(
   });
 }
 
+const TRANSLATE_CACHE_TTL_SECONDS = 86_400; // 24 hours at Cloudflare Edge
+const TRANSLATE_SEP = '\n[[[DUOFEED_SEP_9F2A]]]\n';
+const WORKERS_AI_TRANSLATE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function extractJsonStringArray(raw: string, expectedLength: number): string[] | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const tryParse = (candidate: string): string[] | null => {
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (
+        Array.isArray(parsed) &&
+        parsed.length === expectedLength &&
+        parsed.every((item) => typeof item === 'string')
+      ) {
+        return parsed.map((item) => item.trim());
+      }
+    } catch {
+      // Ignore parse error
+    }
+    return null;
+  };
+
+  const direct = tryParse(cleaned);
+  if (direct) return direct;
+
+  const start = cleaned.indexOf('[');
+  const end = cleaned.lastIndexOf(']');
+  if (start >= 0 && end > start) {
+    return tryParse(cleaned.slice(start, end + 1));
+  }
+  return null;
+}
+
+async function translateWithWorkersAi(
+  ai: Ai,
+  texts: string[],
+  targetLang: string,
+  mode: 'headlines' | 'article',
+): Promise<string[] | null> {
+  const langName = targetLang === 'th' ? 'Thai' : targetLang;
+  const styleHint =
+    mode === 'headlines'
+      ? 'Use crisp, natural Thai news headline and summary phrasing.'
+      : 'Use fluent, readable Thai editorial prose that preserves meaning accurately.';
+
+  const systemPrompt = [
+    `You are an expert news translator translating foreign news into ${langName}.`,
+    styleHint,
+    'Keep brand names, product names (e.g., iPhone, Apple, OpenAI, AI, API), proper nouns, and numbers natural and accurate.',
+    `Return ONLY a valid JSON array of ${texts.length} translated strings in the EXACT same order as the input array.`,
+    'Do not include markdown code fences, explanations, or extra keys.',
+  ].join(' ');
+
+  const rawResult = (await ai.run(
+    WORKERS_AI_TRANSLATE_MODEL as Parameters<Ai['run']>[0],
+    {
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: JSON.stringify(texts) },
+      ],
+      max_tokens: mode === 'headlines' ? 1400 : 2800,
+      temperature: 0.2,
+    } as Record<string, unknown>,
+  )) as {
+    response?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+
+  const outputText =
+    typeof rawResult?.response === 'string'
+      ? rawResult.response
+      : rawResult?.choices?.[0]?.message?.content || '';
+
+  if (!outputText) return null;
+  return extractJsonStringArray(outputText, texts.length);
+}
+
+async function translateChunkGoogleGtx(text: string, targetLang = 'th'): Promise<string> {
+  const endpoint = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(
+    targetLang,
+  )}&dt=t&q=${encodeURIComponent(text)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(endpoint, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; DuoFeed/1.0)',
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Translate upstream HTTP ${response.status}`);
+    }
+    const data = (await response.json()) as unknown;
+    if (!Array.isArray(data) || !Array.isArray(data[0])) {
+      throw new Error('Unexpected translate payload');
+    }
+    return (data[0] as unknown[])
+      .map((seg) => (Array.isArray(seg) ? String(seg[0] || '') : ''))
+      .join('');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function translateTextsGoogleGtx(texts: string[], targetLang = 'th'): Promise<string[]> {
+  const results = new Array<string>(texts.length).fill('');
+  const pending: Array<{ index: number; text: string }> = [];
+
+  for (let i = 0; i < texts.length; i++) {
+    const raw = texts[i].trim();
+    if (!raw) {
+      results[i] = '';
+    } else {
+      pending.push({ index: i, text: raw });
+    }
+  }
+
+  let cursor = 0;
+  while (cursor < pending.length) {
+    const batch: Array<{ index: number; text: string }> = [];
+    let batchChars = 0;
+    while (cursor < pending.length) {
+      const next = pending[cursor];
+      if (batch.length > 0 && batchChars + next.text.length > 1400) break;
+      batch.push(next);
+      batchChars += next.text.length + TRANSLATE_SEP.length;
+      cursor++;
+      if (batch.length >= 12) break;
+    }
+
+    const joined = batch.map((b) => b.text).join(TRANSLATE_SEP);
+    try {
+      const translatedJoined = await translateChunkGoogleGtx(joined, targetLang);
+      const parts = translatedJoined.split(/\s*\[\[\[DUOFEED_SEP_9F2A\]\]\]\s*/);
+      if (parts.length === batch.length) {
+        for (let j = 0; j < batch.length; j++) {
+          results[batch[j].index] = parts[j].trim();
+        }
+        continue;
+      }
+    } catch {
+      // Fallback to individual item requests below
+    }
+
+    for (const item of batch) {
+      try {
+        results[item.index] = (await translateChunkGoogleGtx(item.text, targetLang)).trim();
+      } catch {
+        results[item.index] = item.text;
+      }
+    }
+  }
+
+  return results;
+}
+
 export default {
   async fetch(
     request: Request,
@@ -451,7 +621,73 @@ export default {
       return jsonResponse({
         ok: true,
         service: 'duofeed-cloudflare-worker',
+        aiBound: Boolean(env.AI),
       });
+    }
+
+    if (url.pathname === '/api/translate' && request.method === 'POST') {
+      try {
+        const body = (await request.json()) as {
+          texts?: unknown;
+          targetLang?: unknown;
+          mode?: unknown;
+        };
+        const rawTexts = Array.isArray(body?.texts) ? body.texts.slice(0, 24) : [];
+        const targetLang =
+          typeof body?.targetLang === 'string' &&
+          /^[a-z]{2,5}(-[A-Za-z]{2,4})?$/.test(body.targetLang)
+            ? body.targetLang
+            : 'th';
+        const mode: 'headlines' | 'article' =
+          body?.mode === 'article' ? 'article' : 'headlines';
+
+        if (rawTexts.length === 0) {
+          return jsonResponse({ translations: [], provider: 'workers-ai' });
+        }
+
+        const texts = rawTexts.map((t) => String(t ?? '').slice(0, 1800));
+        const hash = await sha256Hex(JSON.stringify({ texts, targetLang, mode }));
+        const cacheKeyUrl = new URL('/api/translate', url.origin);
+        cacheKeyUrl.searchParams.set('h', hash);
+        const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+        const cache = caches.default;
+
+        const cached = await cache.match(cacheKey);
+        if (cached) {
+          return cached;
+        }
+
+        let translations: string[] | null = null;
+        let provider: 'workers-ai' | 'google-gtx' = 'workers-ai';
+
+        // 1. Primary: Cloudflare Workers AI (10,000 free Neurons/day, natural Thai news tone)
+        if (env.AI) {
+          try {
+            translations = await translateWithWorkersAi(env.AI, texts, targetLang, mode);
+          } catch {
+            translations = null;
+          }
+        }
+
+        // 2. Automatic Fallback: free Google Translate public gtx endpoint
+        if (!translations) {
+          provider = 'google-gtx';
+          translations = await translateTextsGoogleGtx(texts, targetLang);
+        }
+
+        const res = jsonResponse({ translations, provider }, 200, {
+          'Cache-Control': `public, max-age=${TRANSLATE_CACHE_TTL_SECONDS}`,
+        });
+        ctx.waitUntil(cache.put(cacheKey, res.clone()));
+        return res;
+      } catch (err) {
+        return jsonResponse(
+          {
+            error: err instanceof Error ? err.message : 'ไม่สามารถแปลภาษาได้ในขณะนี้',
+          },
+          502,
+        );
+      }
     }
 
     if (url.pathname === '/api/feed' && request.method === 'GET') {

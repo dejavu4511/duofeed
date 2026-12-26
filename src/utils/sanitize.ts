@@ -56,6 +56,7 @@ const ALLOWED_ATTRIBUTES = [
   'height',
   'colspan',
   'rowspan',
+  'class',
 ];
 
 /**
@@ -84,6 +85,13 @@ export async function safeRenderArticleHtml(
       ALLOW_DATA_ATTR: false,
       KEEP_CONTENT: false,
     });
+  }
+
+  // Strip all untrusted RSS classes, preserving only our internal bilingual translation wrapper
+  for (const el of container.querySelectorAll('[class]')) {
+    if (el.getAttribute('class') !== 'bilingual-th') {
+      el.removeAttribute('class');
+    }
   }
 
   // Harden external links and optimize images after sanitization
