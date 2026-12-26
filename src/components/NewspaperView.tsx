@@ -1019,7 +1019,9 @@ export function NewspaperView({
                           decoding="async"
                           referrerPolicy="no-referrer"
                           onError={(e) => {
-                            e.currentTarget.style.display = 'none';
+                            const fig = e.currentTarget.closest('figure');
+                            if (fig) fig.style.display = 'none';
+                            else e.currentTarget.style.display = 'none';
                           }}
                         />
                       </figure>
@@ -1163,7 +1165,9 @@ export function NewspaperView({
                               decoding="async"
                               referrerPolicy="no-referrer"
                               onError={(e) => {
-                                e.currentTarget.style.display = 'none';
+                                const fig = e.currentTarget.closest('figure');
+                                if (fig) fig.style.display = 'none';
+                                else e.currentTarget.style.display = 'none';
                               }}
                             />
                           </figure>

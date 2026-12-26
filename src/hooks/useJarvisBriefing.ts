@@ -26,6 +26,7 @@ export interface JarvisBriefingController {
   rate: number;
   hudFilter: boolean;
   voiceLabel: string;
+  engineLabel: string | null;
   isCustomVoice: boolean;
   script: string | null;
   needsApiKey: boolean;
@@ -46,6 +47,7 @@ interface JarvisSessionState {
   isOpen: boolean;
   status: JarvisStatus;
   script: string | null;
+  engineLabel: string | null;
   needsApiKey: boolean;
   error: string | null;
 }
@@ -54,6 +56,7 @@ const IDLE_SESSION: Omit<JarvisSessionState, 'articleId'> = {
   isOpen: false,
   status: 'idle',
   script: null,
+  engineLabel: null,
   needsApiKey: false,
   error: null,
 };
@@ -61,7 +64,7 @@ const IDLE_SESSION: Omit<JarvisSessionState, 'articleId'> = {
 /**
  * Orchestrates Thai-only J.A.R.V.I.S. voice briefings powered by:
  * 1. /api/jarvis/brief (Workers AI Gemma 4 -> SEA-LION v4 -> GTX Thai fallback)
- * 2. /api/jarvis/tts (Google Gemini 3.8 Flash TTS — studio Thai male voices or custom voice_... ID)
+ * 2. /api/jarvis/tts (Gemini 3.8 Flash TTS with automatic OpenRouter Free Fish S3 Pro failover)
  * 3. Web Audio API playback with optional Thai-tuned Iron Man Helmet HUD acoustic filter
  */
 export function useJarvisBriefing(
@@ -86,7 +89,7 @@ export function useJarvisBriefing(
 
   const activeSession =
     session.articleId === articleId ? session : { articleId, ...IDLE_SESSION };
-  const { isOpen, status, script, needsApiKey, error } = activeSession;
+  const { isOpen, status, script, engineLabel, needsApiKey, error } = activeSession;
 
   const { displayLabel: voiceLabel } = resolveEffectiveVoice(config);
   const isCustomVoice = Boolean(config.customVoiceId);
@@ -94,7 +97,7 @@ export function useJarvisBriefing(
   const handleRef = useRef<ActivePlaybackHandle | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scriptCacheRef = useRef<Map<string, string>>(new Map());
-  const audioCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
+  const audioCacheRef = useRef<Map<string, { buf: ArrayBuffer; label: string }>>(new Map());
   const rateRef = useRef(rate);
   const hudFilterRef = useRef(hudFilter);
   const configRef = useRef(config);
@@ -173,22 +176,24 @@ export function useJarvisBriefing(
 
         patchSession({ script: spokenScript });
 
-        const { voiceId } = resolveEffectiveVoice(currentConfig);
+        const { voiceId, displayLabel } = resolveEffectiveVoice(currentConfig);
         const stylePrompt =
           JARVIS_STYLE_PRESETS[currentConfig.stylePreset]?.prompt ||
           JARVIS_STYLE_PRESETS.jarvis.prompt;
-        const audioKey = `${targetId}:${voiceId}:${currentConfig.stylePreset}`;
+        const audioKey = `${targetId}:${currentConfig.provider}:${voiceId}:${currentConfig.stylePreset}`;
 
-        let audioBuf = audioCacheRef.current.get(audioKey) ?? null;
+        let cachedAudio = audioCacheRef.current.get(audioKey) ?? null;
 
-        if (!audioBuf) {
+        if (!cachedAudio) {
           patchSession({ status: 'synthesizing' });
           const tts = await fetchJarvisGeminiTts(
             {
               text: spokenScript,
               voice: voiceId,
               style: stylePrompt,
+              provider: currentConfig.provider,
               apiKey: currentConfig.apiKey || undefined,
+              openRouterApiKey: currentConfig.openRouterApiKey || undefined,
             },
             controller.signal,
           );
@@ -202,16 +207,19 @@ export function useJarvisBriefing(
           if (!tts.audioBuffer) {
             patchSession({
               status: 'error',
-              error: tts.error || 'ไม่สามารถสังเคราะห์เสียง Gemini 3.8 Flash TTS ได้',
+              error: tts.error || 'ไม่สามารถสังเคราะห์เสียง AI ได้ในขณะนี้',
             });
             return;
           }
 
-          audioBuf = tts.audioBuffer;
-          audioCacheRef.current.set(audioKey, audioBuf);
+          cachedAudio = {
+            buf: tts.audioBuffer,
+            label: tts.engineLabel || displayLabel,
+          };
+          audioCacheRef.current.set(audioKey, cachedAudio);
         }
 
-        const handle = await playNeuralAudio(audioBuf, {
+        const handle = await playNeuralAudio(cachedAudio.buf, {
           rate: playbackRate,
           hudFilter: useHudFilter,
           onEnded: () => {
@@ -225,7 +233,12 @@ export function useJarvisBriefing(
           return;
         }
         handleRef.current = handle;
-        patchSession({ status: 'playing', needsApiKey: false, error: null });
+        patchSession({
+          status: 'playing',
+          engineLabel: cachedAudio.label,
+          needsApiKey: false,
+          error: null,
+        });
       } catch (err) {
         if (controller.signal.aborted) return;
         patchSession({
@@ -314,6 +327,7 @@ export function useJarvisBriefing(
     rate,
     hudFilter,
     voiceLabel,
+    engineLabel,
     isCustomVoice,
     script,
     needsApiKey,

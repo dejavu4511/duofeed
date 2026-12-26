@@ -89,6 +89,7 @@ export function FeedListPane({
   const listScrollRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [brokenThumbs, setBrokenThumbs] = useState<Set<string>>(() => new Set());
 
   const isCompact = duoEnv.mode === 'compact';
   const showSearchBox = !isCompact || searchOpen || searchQuery.trim().length > 0;
@@ -441,7 +442,9 @@ export function FeedListPane({
               const isRead = readIds.has(article.id);
               const isSaved = savedIds.has(article.id);
               const isSelected = selectedArticleId === article.id;
-              const showThumb = density === 'magazine' && Boolean(article.imageUrl);
+              const thumbUrl = article.imageUrl?.trim() || '';
+              const showThumb =
+                density === 'magazine' && Boolean(thumbUrl) && !brokenThumbs.has(thumbUrl);
               const translated = autoTranslateHeadlines
                 ? translatedHeadlines[article.id]
                 : undefined;
@@ -463,57 +466,66 @@ export function FeedListPane({
                   data-density={density}
                   onClick={() => onSelectArticle(article)}
                 >
-                  <div style={{ minInlineSize: 0 }}>
-                    <div className="article-card-meta">
-                      {!isRead && <span className="unread-dot" aria-label="ยังไม่อ่าน" />}
-                      {article.feedFavicon && (
-                        <img
-                          src={article.feedFavicon}
-                          alt=""
-                          className="nav-favicon"
-                          style={{ width: 14, height: 14 }}
-                          loading="lazy"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                      )}
-                      <span style={{ fontWeight: 600 }}>{article.feedTitle}</span>
-                      <span aria-hidden="true">·</span>
-                      <time dateTime={article.publishedAt}>
-                        {formatRelativeTimeThai(article.publishedAt)}
-                      </time>
-                      {isSaved && (
-                        <Bookmark
-                          size={13}
-                          style={{ color: 'var(--bookmark-gold)', fill: 'currentColor' }}
-                          aria-label="บันทึกไว้แล้ว"
-                        />
-                      )}
-                    </div>
-
-                    <div className="article-card-title">{displayTitle}</div>
-                    {showOriginTitle && (
-                      <div className="article-card-origin-title">{article.title}</div>
+                  <div className="article-card-meta">
+                    {!isRead && <span className="unread-dot" aria-label="ยังไม่อ่าน" />}
+                    {article.feedFavicon && (
+                      <img
+                        src={article.feedFavicon}
+                        alt=""
+                        className="nav-favicon"
+                        style={{ width: 14, height: 14 }}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
                     )}
-
-                    {density === 'magazine' && displaySummary && (
-                      <p className="article-card-summary">{displaySummary}</p>
+                    <span className="article-card-source">{article.feedTitle}</span>
+                    <span aria-hidden="true">·</span>
+                    <time dateTime={article.publishedAt}>
+                      {formatRelativeTimeThai(article.publishedAt)}
+                    </time>
+                    {isSaved && (
+                      <Bookmark
+                        size={13}
+                        className="article-card-bookmark"
+                        aria-label="บันทึกไว้แล้ว"
+                      />
                     )}
                   </div>
 
-                  {showThumb && article.imageUrl && (
-                    <img
-                      src={article.imageUrl}
-                      alt=""
-                      className="article-thumb"
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
+                  <div className="article-card-main" data-has-thumb={showThumb}>
+                    <div className="article-card-heading-col">
+                      <div className="article-card-title">{displayTitle}</div>
+                      {showOriginTitle && (
+                        <div className="article-card-origin-title">{article.title}</div>
+                      )}
+                    </div>
+
+                    {showThumb && (
+                      <div className="article-thumb-wrap">
+                        <img
+                          src={thumbUrl}
+                          alt=""
+                          className="article-thumb"
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() => {
+                            setBrokenThumbs((prev) => {
+                              if (prev.has(thumbUrl)) return prev;
+                              const next = new Set(prev);
+                              next.add(thumbUrl);
+                              return next;
+                            });
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {density === 'magazine' && displaySummary && (
+                    <p className="article-card-summary">{displaySummary}</p>
                   )}
                 </button>
               );

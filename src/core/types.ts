@@ -55,10 +55,11 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 export type AppThemeStyle = 'editorial' | 'newspaper';
 export type NewspaperEditionTheme =
   | 'classic'
-  | 'thairath'
-  | 'matichon'
-  | 'khaosod'
-  | 'dailynews';
+  | 'emerald'
+  | 'crimson'
+  | 'navy'
+  | 'magenta'
+  | 'orange';
 export type AppLayoutMode = 'feedly' | 'newspaper';
 export type PhotoStyle = 'color' | 'halftone';
 export type MenuSidePreference = 'auto' | 'right' | 'left';

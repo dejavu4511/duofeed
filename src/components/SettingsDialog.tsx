@@ -15,6 +15,7 @@ import {
   fetchJarvisServerConfig,
   JARVIS_STYLE_PRESETS,
   JARVIS_VOICE_OPTIONS,
+  type JarvisProviderMode,
   type JarvisStylePresetId,
   type JarvisUserConfig,
   loadJarvisConfig,
@@ -50,7 +51,9 @@ export function SettingsDialog({
   const [iconChanged, setIconChanged] = useState(false);
   const [jarvisConfig, setJarvisConfig] = useState<JarvisUserConfig>(() => loadJarvisConfig());
   const [hasServerGeminiKey, setHasServerGeminiKey] = useState<boolean | null>(null);
+  const [hasServerOpenRouterKey, setHasServerOpenRouterKey] = useState<boolean | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showOpenRouterKey, setShowOpenRouterKey] = useState(false);
   const [jarvisSavedNotice, setJarvisSavedNotice] = useState(false);
 
   useEffect(() => {
@@ -67,7 +70,10 @@ export function SettingsDialog({
     if (!open) return;
     let cancelled = false;
     void fetchJarvisServerConfig().then((cfg) => {
-      if (!cancelled) setHasServerGeminiKey(cfg.hasServerKey);
+      if (!cancelled) {
+        setHasServerGeminiKey(cfg.hasGeminiServerKey);
+        setHasServerOpenRouterKey(cfg.hasOpenRouterServerKey);
+      }
     });
     if (focusSection === 'jarvis') {
       requestAnimationFrame(() => {
@@ -203,7 +209,7 @@ export function SettingsDialog({
           <div>
             <div className="field-label">โทนสีหัวหนังสือพิมพ์ (PaperDuo Thai Press)</div>
             <div className="discover-desc">
-              เลือกสีหัวหนังสือพิมพ์สไตล์ไทยยอดนิยม (เขียวไทยรัฐ, แดงมติชน, น้ำเงินข่าวสด, บานเย็นเดลินิวส์) หรือแบบคลาสสิก
+              เลือกโทนสีหัวหนังสือพิมพ์สไตล์ไทย (เขียวมรกต, แดงชาด-ทอง, น้ำเงิน-ทอง, ชมพูบานเย็น, ส้มประชามติ) หรือแบบคลาสสิก
             </div>
           </div>
           <div
@@ -569,16 +575,100 @@ export function SettingsDialog({
           <div className="jarvis-settings-head">
             <div className="field-label jarvis-settings-title">
               <AudioLines size={15} aria-hidden="true" />
-              J.A.R.V.I.S. เสียงอ่านข่าวไทย (Gemini 3.8 Flash TTS)
+              J.A.R.V.I.S. เสียงอ่านข่าวไทย (OpenRouter ฟรี &amp; Gemini)
             </div>
             <div className="discover-desc">
-              เสียงสังเคราะห์ระดับสตูดิโอภาษาไทยเหมือนคนจริง ฟรีผ่าน Google AI Studio — รองรับทั้งเสียงผู้ชายสำเร็จรูปและเสียงโคลนส่วนตัว (Voice Replication)
+              รองรับทั้ง <strong>OpenRouter Free Tier</strong> (<code>fish-audio/s3-pro:free</code> 50 ครั้ง/วัน) และ{' '}
+              <strong>Gemini 3.8 Flash TTS</strong> — ในโหมดอัตโนมัติจะสลับมา OpenRouter ทันทีเมื่อ Gemini โควตาเต็ม
             </div>
           </div>
 
           <div className="jarvis-settings-block">
             <div className="jarvis-settings-row-label">
-              <label htmlFor="input-jarvis-api-key">Google AI Studio API Key (ฟรี)</label>
+              <span>แหล่งเสียง AI</span>
+              {jarvisSavedNotice && <span className="jarvis-saved-pill">บันทึกแล้ว</span>}
+            </div>
+            <div className="segmented" role="group" aria-label="เลือกแหล่งเสียง AI">
+              {(
+                [
+                  { id: 'auto', label: 'อัตโนมัติ' },
+                  { id: 'openrouter', label: 'OpenRouter ฟรี' },
+                  { id: 'gemini', label: 'Gemini' },
+                ] as Array<{ id: JarvisProviderMode; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={jarvisConfig.provider === opt.id}
+                  onClick={() => updateJarvis({ provider: opt.id })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="jarvis-settings-block">
+            <div className="jarvis-settings-row-label">
+              <label htmlFor="input-jarvis-openrouter-key">OpenRouter API Key (ฟรี · Fish S3 Pro)</label>
+              {hasServerOpenRouterKey ? (
+                <span className="jarvis-key-badge" data-ready="true">
+                  <Check size={11} aria-hidden="true" />
+                  ตั้งค่าบน Cloudflare แล้ว
+                </span>
+              ) : jarvisConfig.openRouterApiKey ? (
+                <span className="jarvis-key-badge" data-ready="true">
+                  <Check size={11} aria-hidden="true" />
+                  บันทึกบนเครื่องนี้แล้ว
+                </span>
+              ) : (
+                <a
+                  href="https://openrouter.ai/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="jarvis-ext-link"
+                >
+                  สร้าง Key ฟรี
+                  <ExternalLink size={11} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+            <div className="jarvis-input-row">
+              <input
+                id="input-jarvis-openrouter-key"
+                type={showOpenRouterKey ? 'text' : 'password'}
+                className="text-input jarvis-input"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={
+                  hasServerOpenRouterKey
+                    ? 'ใช้ OPENROUTER_API_KEY จากเซิร์ฟเวอร์แล้ว (ไม่ต้องกรอก)'
+                    : 'วาง sk-or-v1-... จาก OpenRouter'
+                }
+                value={jarvisConfig.openRouterApiKey}
+                onChange={(e) => updateJarvis({ openRouterApiKey: e.target.value })}
+              />
+              <button
+                type="button"
+                className="icon-btn jarvis-eye-btn"
+                aria-label={showOpenRouterKey ? 'ซ่อน OpenRouter Key' : 'แสดง OpenRouter Key'}
+                onClick={() => setShowOpenRouterKey((prev) => !prev)}
+              >
+                {showOpenRouterKey ? (
+                  <EyeOff size={15} aria-hidden="true" />
+                ) : (
+                  <Eye size={15} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <div className="discover-desc">
+              ฟรี 50 ครั้ง/วัน ไม่ต้องผูกบัตร (หรือใส่ใน Cloudflare Secret ชื่อ <code>OPENROUTER_API_KEY</code>)
+            </div>
+          </div>
+
+          <div className="jarvis-settings-block">
+            <div className="jarvis-settings-row-label">
+              <label htmlFor="input-jarvis-api-key">Google AI Studio API Key (Gemini TTS)</label>
               {hasServerGeminiKey ? (
                 <span className="jarvis-key-badge" data-ready="true">
                   <Check size={11} aria-hidden="true" />
@@ -626,7 +716,7 @@ export function SettingsDialog({
               </button>
             </div>
             <div className="discover-desc">
-              Tip: ใส่ใน Cloudflare Workers → Settings → Variables and Secrets ชื่อ <code>GEMINI_API_KEY</code> จะใช้ได้ทุกเครื่องโดยไม่ต้องกรอกที่นี่
+              Tip: ใส่ใน Cloudflare Workers → Settings → Variables and Secrets ชื่อ <code>GEMINI_API_KEY</code>
             </div>
           </div>
 

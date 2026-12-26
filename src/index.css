@@ -72,6 +72,8 @@
 
 html {
   height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   font-family: var(--font-sans);
   background: var(--bg-app);
   color: var(--text-primary);
@@ -81,7 +83,12 @@ html {
 
 body {
   margin: 0;
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg-app);
   color: var(--text-primary);
   overflow-wrap: break-word;
@@ -89,7 +96,7 @@ body {
 }
 
 #root {
-  height: 100dvh;
+  height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -153,7 +160,6 @@ button {
   flex: 1;
   min-height: 0;
   height: 100%;
-  max-height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -168,7 +174,7 @@ button {
   flex-direction: column;
   background: var(--bg-app);
   overflow: hidden;
-  padding-top: var(--safe-top);
+  padding-top: 0;
   padding-right: var(--safe-right);
   padding-bottom: var(--safe-bottom);
   padding-left: var(--safe-left);
@@ -280,6 +286,7 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  padding-top: var(--safe-top);
   background: var(--bg-sidebar);
   border-inline-end: 1px solid var(--border-subtle);
 }
@@ -794,7 +801,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px 10px;
+  padding: calc(12px + var(--safe-top)) 14px 10px;
   background: var(--bg-app);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -918,10 +925,10 @@ button {
   width: 100%;
   flex-shrink: 0;
   text-align: left;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -944,31 +951,33 @@ button {
   font-weight: 500;
 }
 
-.article-card[data-has-thumb="true"] {
-  grid-template-columns: 1fr 84px;
-  align-items: start;
-}
-
-@container feed-pane (inline-size > 380px) {
-  .article-card[data-has-thumb="true"] {
-    grid-template-columns: 1fr 98px;
-  }
-}
-
 .article-card[data-density="compact"] {
   padding: 10px 12px;
   gap: 4px;
-  grid-template-columns: 1fr;
 }
 
 .article-card-meta {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
-  margin-bottom: 5px;
-  flex-wrap: wrap;
+  min-inline-size: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.article-card-source {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.article-card-bookmark {
+  margin-inline-start: auto;
+  color: var(--bookmark-gold);
+  fill: currentColor;
+  flex-shrink: 0;
 }
 
 .unread-dot {
@@ -979,17 +988,45 @@ button {
   flex-shrink: 0;
 }
 
+.article-card-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.article-card-main[data-has-thumb="true"] {
+  grid-template-columns: minmax(0, 1fr) 88px;
+  align-items: center;
+}
+
+@container feed-pane (inline-size > 380px) {
+  .article-card-main[data-has-thumb="true"] {
+    grid-template-columns: minmax(0, 1fr) 104px;
+  }
+}
+
+.article-card-heading-col {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .article-card-title {
   font-size: 0.96rem;
   font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.42;
-  margin-bottom: 5px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .article-card-summary {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   color: var(--text-secondary);
   line-height: 1.5;
   display: -webkit-box;
@@ -998,12 +1035,21 @@ button {
   overflow: hidden;
 }
 
-.article-thumb {
+.article-thumb-wrap {
   width: 100%;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 8px;
+  border-radius: 9px;
+  overflow: hidden;
   background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.article-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .feed-status-banner {
@@ -1043,7 +1089,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 16px;
+  padding: calc(10px + var(--safe-top)) 16px 10px;
   border-bottom: 1px solid var(--border-subtle);
   background: inherit;
   flex-wrap: wrap;
@@ -1051,7 +1097,7 @@ button {
 
 .reader-toolbar[data-rail-compact="true"] {
   flex-wrap: nowrap;
-  padding: 8px 14px;
+  padding: calc(8px + var(--safe-top)) 14px 8px;
   gap: 8px;
 }
 
@@ -1599,7 +1645,7 @@ button {
 
 .paper-masthead {
   flex-shrink: 0;
-  padding: 10px clamp(12px, 2.2vw, 24px) 0;
+  padding: calc(10px + var(--safe-top)) clamp(12px, 2.2vw, 24px) 0;
   border-bottom: 3px double var(--paper-rule);
   background: var(--bg-surface);
 }
@@ -2831,7 +2877,7 @@ button {
 }
 
 .feed-pane[data-compact="true"] .feed-topbar {
-  padding: 7px 12px 7px;
+  padding: calc(7px + var(--safe-top)) 12px 7px;
   gap: 6px;
 }
 
@@ -2855,24 +2901,24 @@ button {
 }
 
 .feed-pane[data-compact="true"] .article-card {
-  padding: 10px 11px;
+  padding: 10px 12px;
   gap: 6px;
 }
 
+.feed-pane[data-compact="true"] .article-card-main[data-has-thumb="true"] {
+  grid-template-columns: minmax(0, 1fr) 82px;
+  gap: 9px;
+}
+
 .feed-pane[data-compact="true"] .article-card-title {
-  font-size: 0.93rem;
-  line-height: 1.33;
+  font-size: 0.92rem;
+  line-height: 1.35;
 }
 
 .feed-pane[data-compact="true"] .article-card-summary {
   font-size: 0.79rem;
-  line-height: 1.4;
+  line-height: 1.42;
   -webkit-line-clamp: 2;
-}
-
-.feed-pane[data-compact="true"] .article-thumb {
-  width: 76px;
-  height: 60px;
 }
 
 /* Custom Folder Reordering (Sidebar & FeedManagerDialog) */
@@ -3621,7 +3667,7 @@ button {
 .newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-solo,
 .newspaper-root[data-paper-edition]:not([data-paper-edition="classic"]) .paper-masthead-top {
   margin-inline: calc(clamp(12px, 2.2vw, 24px) * -1);
-  padding: 8px clamp(12px, 2.2vw, 24px);
+  padding: calc(8px + var(--safe-top)) clamp(12px, 2.2vw, 24px) 8px;
   background: var(--paper-banner-bg);
   color: var(--paper-banner-fg, #ffffff);
   border-bottom: 3px solid var(--paper-banner-stripe, var(--accent));
@@ -3657,10 +3703,10 @@ button {
   border-top: none;
 }
 
-/* 1. เขียวไทยรัฐ (Thairath Emerald Thai Broadsheet) */
-html[data-theme-style="newspaper"][data-paper-edition="thairath"],
-.app-stage[data-theme-style="newspaper"][data-paper-edition="thairath"],
-.newspaper-root[data-paper-edition="thairath"] {
+/* 1. เขียวมรกต (Emerald Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="emerald"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="emerald"],
+.newspaper-root[data-paper-edition="emerald"] {
   --bg-app: light-dark(#eaf4ed, #0f1612);
   --bg-surface: light-dark(#f7fbf8, #141d17);
   --bg-surface-muted: light-dark(#e4f1e8, #1c2920);
@@ -3677,19 +3723,19 @@ html[data-theme-style="newspaper"][data-paper-edition="thairath"],
   --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
 }
 
-.app-stage[data-theme-style="newspaper"][data-paper-edition="thairath"] .duo-rail-btn[aria-pressed="true"] {
+.app-stage[data-theme-style="newspaper"][data-paper-edition="emerald"] .duo-rail-btn[aria-pressed="true"] {
   border-color: light-dark(rgba(0, 126, 58, 0.28), rgba(52, 211, 153, 0.34));
 }
 
-.newspaper-root[data-paper-edition="thairath"] .paper-lead-headline {
+.newspaper-root[data-paper-edition="emerald"] .paper-lead-headline {
   font-weight: 800;
   letter-spacing: -0.015em;
 }
 
-/* 2. แดงมติชน (Matichon Crimson & Gold Intellectual Broadsheet) */
-html[data-theme-style="newspaper"][data-paper-edition="matichon"],
-.app-stage[data-theme-style="newspaper"][data-paper-edition="matichon"],
-.newspaper-root[data-paper-edition="matichon"] {
+/* 2. แดงชาด-ทอง (Crimson & Gold Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="crimson"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="crimson"],
+.newspaper-root[data-paper-edition="crimson"] {
   --bg-app: light-dark(#f3ede2, #181312);
   --bg-surface: light-dark(#fbf8f1, #1e1817);
   --bg-surface-muted: light-dark(#efe6d6, #29201e);
@@ -3706,10 +3752,10 @@ html[data-theme-style="newspaper"][data-paper-edition="matichon"],
   --font-masthead: 'Noto Serif Thai', 'Fraunces', Georgia, serif;
 }
 
-/* 3. น้ำเงินข่าวสด (Khaosod Royal Navy + Amber Gold + Breaking Red) */
-html[data-theme-style="newspaper"][data-paper-edition="khaosod"],
-.app-stage[data-theme-style="newspaper"][data-paper-edition="khaosod"],
-.newspaper-root[data-paper-edition="khaosod"] {
+/* 3. น้ำเงิน-ทอง (Royal Navy + Gold + Breaking Red Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="navy"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="navy"],
+.newspaper-root[data-paper-edition="navy"] {
   --bg-app: light-dark(#ebf0f8, #0f141e);
   --bg-surface: light-dark(#f7f9fd, #141b28);
   --bg-surface-muted: light-dark(#e4ecf7, #1c2638);
@@ -3726,11 +3772,11 @@ html[data-theme-style="newspaper"][data-paper-edition="khaosod"],
   --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
 }
 
-.app-stage[data-theme-style="newspaper"][data-paper-edition="khaosod"] .duo-rail-btn[aria-pressed="true"] {
+.app-stage[data-theme-style="newspaper"][data-paper-edition="navy"] .duo-rail-btn[aria-pressed="true"] {
   border-color: light-dark(rgba(18, 62, 130, 0.28), rgba(96, 165, 250, 0.34));
 }
 
-.newspaper-root[data-paper-edition="khaosod"] .paper-lead-card .paper-kicker {
+.newspaper-root[data-paper-edition="navy"] .paper-lead-card .paper-kicker {
   display: inline-block;
   padding: 2px 7px;
   border-radius: 3px;
@@ -3739,14 +3785,14 @@ html[data-theme-style="newspaper"][data-paper-edition="khaosod"],
   margin-bottom: 6px;
 }
 
-.newspaper-root[data-paper-edition="khaosod"] .paper-lead-headline {
+.newspaper-root[data-paper-edition="navy"] .paper-lead-headline {
   font-weight: 800;
 }
 
-/* 4. บานเย็นเดลินิวส์ (Dailynews Vibrant Thai Magenta) */
-html[data-theme-style="newspaper"][data-paper-edition="dailynews"],
-.app-stage[data-theme-style="newspaper"][data-paper-edition="dailynews"],
-.newspaper-root[data-paper-edition="dailynews"] {
+/* 4. ชมพูบานเย็น (Vibrant Magenta Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="magenta"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="magenta"],
+.newspaper-root[data-paper-edition="magenta"] {
   --bg-app: light-dark(#f8ecf2, #191116);
   --bg-surface: light-dark(#fdf7fa, #20161c);
   --bg-surface-muted: light-dark(#f3e1eb, #2b1d25);
@@ -3763,12 +3809,50 @@ html[data-theme-style="newspaper"][data-paper-edition="dailynews"],
   --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
 }
 
-.app-stage[data-theme-style="newspaper"][data-paper-edition="dailynews"] .duo-rail-btn[aria-pressed="true"] {
+.app-stage[data-theme-style="newspaper"][data-paper-edition="magenta"] .duo-rail-btn[aria-pressed="true"] {
   border-color: light-dark(rgba(194, 24, 91, 0.28), rgba(244, 114, 182, 0.34));
 }
 
-.newspaper-root[data-paper-edition="dailynews"] .paper-lead-headline {
+.newspaper-root[data-paper-edition="magenta"] .paper-lead-headline {
   font-weight: 800;
+}
+
+/* 5. ส้มประชามติ (Civic Vibrant Orange + Deep Navy Broadsheet) */
+html[data-theme-style="newspaper"][data-paper-edition="orange"],
+.app-stage[data-theme-style="newspaper"][data-paper-edition="orange"],
+.newspaper-root[data-paper-edition="orange"] {
+  --bg-app: light-dark(#fdf1e8, #19130f);
+  --bg-surface: light-dark(#fffaf5, #211813);
+  --bg-surface-muted: light-dark(#fae6d6, #2d2119);
+  --bg-sidebar: light-dark(#f9e5d5, #17110d);
+  --accent: light-dark(#e85d04, #fb923c);
+  --accent-hover: light-dark(#c94b00, #fdba74);
+  --accent-soft: light-dark(rgba(244, 117, 33, 0.12), rgba(251, 146, 60, 0.18));
+  --accent-ink: light-dark(#ffffff, #291002);
+  --paper-rule: light-dark(#16243e, #fb923c);
+  --paper-hairline: light-dark(#eccbb2, #422e20);
+  --paper-banner-bg: light-dark(#f47521, #9a3412);
+  --paper-banner-fg: #ffffff;
+  --paper-banner-stripe: light-dark(#16243e, #fdba74);
+  --font-masthead: 'IBM Plex Sans Thai', 'Fraunces', sans-serif;
+}
+
+.app-stage[data-theme-style="newspaper"][data-paper-edition="orange"] .duo-rail-btn[aria-pressed="true"] {
+  border-color: light-dark(rgba(232, 93, 4, 0.3), rgba(251, 146, 60, 0.36));
+}
+
+.newspaper-root[data-paper-edition="orange"] .paper-lead-card .paper-kicker {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: light-dark(#16243e, #ea580c);
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.newspaper-root[data-paper-edition="orange"] .paper-lead-headline {
+  font-weight: 800;
+  letter-spacing: -0.015em;
 }
 
 /* SettingsDialog PaperDuo Thai Press Theme Picker */

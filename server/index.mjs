@@ -717,8 +717,16 @@ app.post('/api/translate', async (req, res) => {
 });
 
 app.get('/api/jarvis/config', (_req, res) => {
+  const hasGeminiServerKey = Boolean(
+    process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 10,
+  );
+  const hasOpenRouterServerKey = Boolean(
+    process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim().length > 10,
+  );
   res.json({
-    hasServerKey: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 10),
+    hasServerKey: hasGeminiServerKey || hasOpenRouterServerKey,
+    hasGeminiServerKey,
+    hasOpenRouterServerKey,
     model: 'gemini-3.8-flash-tts',
   });
 });
@@ -778,73 +786,59 @@ app.post('/api/jarvis/tts', async (req, res) => {
   const style =
     rawStyle ||
     'calm, polished, composed male AI assistant delivering a clear natural Thai news briefing';
+  const providerMode =
+    req.body?.provider === 'gemini' || req.body?.provider === 'openrouter'
+      ? req.body.provider
+      : 'auto';
 
   if (!text) {
     res.status(400).json({ error: 'ไม่มีข้อความสำหรับสร้างเสียง' });
     return;
   }
 
-  const headerKey = String(req.headers['x-gemini-api-key'] ?? '').trim();
-  const apiKey = String(process.env.GEMINI_API_KEY ?? '').trim() || headerKey;
-  if (!apiKey) {
+  const headerGeminiKey = String(req.headers['x-gemini-api-key'] ?? '').trim();
+  const geminiKey = String(process.env.GEMINI_API_KEY ?? '').trim() || headerGeminiKey;
+
+  const headerOpenRouterKey = String(req.headers['x-openrouter-api-key'] ?? '').trim();
+  const openRouterKey = String(process.env.OPENROUTER_API_KEY ?? '').trim() || headerOpenRouterKey;
+
+  const canUseGemini = Boolean(geminiKey) && providerMode !== 'openrouter';
+  const canUseOpenRouter = Boolean(openRouterKey) && providerMode !== 'gemini';
+
+  if (!canUseGemini && !canUseOpenRouter) {
     res.json({ needsApiKey: true });
     return;
   }
 
-  try {
+  const tryGemini = async () => {
     const geminiRes = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
       method: 'POST',
-      headers: {
-        'x-goog-api-key': apiKey,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'gemini-3.8-flash-tts',
         input: [
           {
             type: 'user_input',
-            content: [
-              {
-                type: 'text',
-                text,
-                annotations: [{ type: 'speech_metadata', style }],
-              },
-            ],
+            content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style }] }],
           },
         ],
         response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
         generation_config: { speech_config: [{ voice }] },
       }),
     });
-
     if (!geminiRes.ok) {
-      const errText = await geminiRes.text().catch(() => '');
-      let detail = '';
-      try {
-        detail = JSON.parse(errText)?.error?.message || '';
-      } catch {
-        detail = errText.slice(0, 160);
-      }
       if (geminiRes.status === 401 || geminiRes.status === 403) {
-        res.status(401).json({
-          error: 'Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์เรียกใช้งาน',
-          detail,
-        });
-        return;
+        return { ok: false, status: 401, error: 'Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์เรียกใช้งาน' };
       }
       if (geminiRes.status === 429) {
-        res.status(429).json({
-          error: 'โควตา Gemini TTS ฟรีช่วงนี้เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่',
-          detail,
-        });
-        return;
+        return {
+          ok: false,
+          status: 429,
+          error: 'โควตา Gemini TTS ฟรีช่วงนี้เต็ม — แนะนำใส่ OpenRouter API Key ฟรีในตั้งค่าเพื่อสลับอัตโนมัติ',
+        };
       }
-      res.status(502).json({
-        error: `Gemini TTS สร้างเสียงไม่สำเร็จ (HTTP ${geminiRes.status})${detail ? `: ${detail.slice(0, 120)}` : ''}`,
-      });
-      return;
+      return { ok: false, status: 502, error: `Gemini TTS สร้างเสียงไม่สำเร็จ (HTTP ${geminiRes.status})` };
     }
-
     const payload = await geminiRes.json();
     let audioB64 = '';
     if (Array.isArray(payload?.steps)) {
@@ -858,21 +852,76 @@ app.post('/api/jarvis/tts', async (req, res) => {
         }
       }
     }
-    if (!audioB64 && payload?.output_audio?.data) {
-      audioB64 = payload.output_audio.data;
+    if (!audioB64 && payload?.output_audio?.data) audioB64 = payload.output_audio.data;
+    if (!audioB64) return { ok: false, status: 502, error: 'Gemini TTS ไม่ได้ส่งไฟล์เสียงกลับมา' };
+    return {
+      ok: true,
+      buf: Buffer.from(audioB64, 'base64'),
+      contentType: 'audio/wav',
+      voiceHeader: `gemini-3.8-flash-tts:${voice}`,
+    };
+  };
+
+  const tryOpenRouterFree = async () => {
+    const freeModels = ['fish-audio/s3-pro:free', 'fish-audio/s2.1-pro:free'];
+    let lastStatus = 502;
+    let lastError = 'OpenRouter Free TTS ไม่สามารถสร้างเสียงได้ในขณะนี้';
+    for (const modelId of freeModels) {
+      const orRes = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openRouterKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://duofeed.app',
+          'X-Title': 'DuoFeed',
+        },
+        body: JSON.stringify({ model: modelId, input: text, response_format: 'mp3' }),
+      });
+      const ct = orRes.headers.get('content-type') || '';
+      if (orRes.ok && (ct.includes('audio/') || ct.includes('octet-stream'))) {
+        const buf = Buffer.from(await orRes.arrayBuffer());
+        if (buf.byteLength > 256) {
+          return {
+            ok: true,
+            buf,
+            contentType: ct.includes('audio/') ? ct : 'audio/mpeg',
+            voiceHeader: `openrouter:${modelId}`,
+          };
+        }
+      }
+      lastStatus = orRes.status;
+      if (orRes.status === 401 || orRes.status === 403) {
+        return { ok: false, status: 401, error: 'OpenRouter API Key ไม่ถูกต้อง' };
+      }
+      if (orRes.status === 429) {
+        lastError = 'โควตา OpenRouter ฟรีเต็มชั่วคราว (ฟรี 50 ครั้ง/วัน)';
+        continue;
+      }
+      lastError = `OpenRouter TTS ไม่สำเร็จ (HTTP ${orRes.status})`;
     }
-    if (!audioB64) {
-      res.status(502).json({ error: 'Gemini TTS ไม่ได้ส่งไฟล์เสียงกลับมา' });
+    return { ok: false, status: lastStatus, error: lastError };
+  };
+
+  try {
+    let result = { ok: false, status: 502, error: 'ไม่สามารถสังเคราะห์เสียงได้' };
+    if (providerMode === 'openrouter') {
+      result = await tryOpenRouterFree();
+    } else if (providerMode === 'gemini') {
+      result = await tryGemini();
+    } else {
+      if (canUseGemini) result = await tryGemini();
+      if (!result.ok && canUseOpenRouter) result = await tryOpenRouterFree();
+    }
+    if (!result.ok || !result.buf) {
+      res.status(result.status || 502).json({ error: result.error });
       return;
     }
-
-    const buf = Buffer.from(audioB64, 'base64');
-    res.setHeader('Content-Type', 'audio/wav');
-    res.setHeader('X-Jarvis-Voice', `gemini-3.8-flash-tts:${voice}`);
-    res.send(buf);
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('X-Jarvis-Voice', result.voiceHeader);
+    res.send(result.buf);
   } catch (err) {
     res.status(502).json({
-      error: err instanceof Error ? err.message : 'เชื่อมต่อ Gemini TTS ไม่สำเร็จ',
+      error: err instanceof Error ? err.message : 'เชื่อมต่อบริการเสียง AI ไม่สำเร็จ',
     });
   }
 });

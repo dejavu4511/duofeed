@@ -65,9 +65,31 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   appIcon: 'editorial',
 };
 
+const LEGACY_PAPER_THEME_MAP: Record<string, ReaderSettings['newspaperTheme']> = {
+  thairath: 'emerald',
+  matichon: 'crimson',
+  khaosod: 'navy',
+  dailynews: 'magenta',
+};
+
+const VALID_PAPER_THEMES = new Set<ReaderSettings['newspaperTheme']>([
+  'classic',
+  'emerald',
+  'crimson',
+  'navy',
+  'magenta',
+  'orange',
+]);
+
 export function loadReaderSettings(): ReaderSettings {
   const stored = storage.get<Partial<ReaderSettings>>(STORAGE_KEYS.READER_SETTINGS, {});
   const merged: ReaderSettings = { ...DEFAULT_READER_SETTINGS, ...stored };
+  const rawTheme = String(merged.newspaperTheme ?? 'classic');
+  if (rawTheme in LEGACY_PAPER_THEME_MAP) {
+    merged.newspaperTheme = LEGACY_PAPER_THEME_MAP[rawTheme];
+  } else if (!VALID_PAPER_THEMES.has(merged.newspaperTheme)) {
+    merged.newspaperTheme = 'classic';
+  }
   try {
     const directIcon = globalThis.localStorage?.getItem('duofeed:app-icon');
     if (directIcon === 'editorial' || directIcon === 'modern' || directIcon === 'newsprint') {

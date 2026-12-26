@@ -31,16 +31,16 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
     jarvis.status === 'briefing'
       ? 'กำลังสรุปข่าวเป็นบทพูดไทย...'
       : jarvis.status === 'synthesizing'
-        ? `กำลังสร้างเสียงไทย Gemini AI (${jarvis.voiceLabel})...`
+        ? 'กำลังสร้างเสียงไทย AI...'
         : isPlaying
-          ? `กำลังรายงาน · ${jarvis.voiceLabel}`
+          ? `กำลังรายงาน · ${jarvis.engineLabel || jarvis.voiceLabel}`
           : isPaused
             ? 'พักการรายงานชั่วคราว'
             : jarvis.needsApiKey
-              ? 'รอตั้งค่า Gemini API Key (ฟรี)'
+              ? 'รอตั้งค่า OpenRouter / Gemini Key (ฟรี)'
               : jarvis.status === 'error'
                 ? 'สร้างเสียงไม่สำเร็จ'
-                : `พร้อมรายงาน · ${jarvis.voiceLabel}`;
+                : `พร้อมรายงาน · ${jarvis.engineLabel || jarvis.voiceLabel}`;
 
   const hasLongScript = Boolean(jarvis.script && jarvis.script.length > 140);
 
@@ -116,7 +116,7 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
           title={
             jarvis.isCustomVoice
               ? 'กำลังใช้เสียงคัสตอมจาก AI Studio (แตะเพื่อตั้งค่า)'
-              : 'แตะเพื่อสลับโทนเสียงผู้ชายไทย Gemini 3.8 Flash TTS'
+              : 'แตะเพื่อสลับโทนเสียงผู้ชายไทย'
           }
           onClick={jarvis.cycleVoice}
         >
@@ -149,10 +149,10 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
       {jarvis.needsApiKey && (
         <div className="jarvis-setup-callout" role="status">
           <div className="jarvis-setup-text">
-            <strong>เปิดใช้งานเสียงไทยเหมือนคนจริง (Gemini 3.8 Flash TTS)</strong>
+            <strong>เปิดเสียงไทย AI ฟรี (OpenRouter Fish S3 / Gemini)</strong>
             <span>
-              รับ API Key ฟรีจาก Google AI Studio (ไม่ต้องผูกบัตร) แล้ววางในหน้าตั้งค่า หรือใส่ใน Cloudflare Secret ชื่อ{' '}
-              <code>GEMINI_API_KEY</code>
+              ใช้ฟรีผ่าน <strong>OpenRouter</strong> (<code>fish-audio/s3-pro:free</code> 50 ครั้ง/วัน) หรือ{' '}
+              <strong>Google AI Studio</strong> ใส่ Key ในตั้งค่า หรือ Cloudflare Secret ได้เลย
             </span>
           </div>
           {jarvis.onOpenSettings && (

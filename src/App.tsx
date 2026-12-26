@@ -623,11 +623,31 @@ export function App() {
     'folder' in selection ? selection.folder : 'feedId' in selection ? selection.feedId : ''
   }:${smartFilter}:${readerSettings.layoutMode}`;
 
-  // Sync active theme palette to <html> so iPhone Duo edge/status-bar areas match the app background
+  // Sync active theme palette & browser theme-color to <html> so iPhone Duo edges & top chrome blend seamlessly
   useEffect(() => {
     document.documentElement.dataset.themeStyle = effectiveThemeStyle;
     document.documentElement.dataset.paperEdition = readerSettings.newspaperTheme;
-  }, [effectiveThemeStyle, readerSettings.newspaperTheme]);
+
+    const isDarkActive = theme === 'dark' || (theme === 'system' && systemDark);
+    let themeColor = isDarkActive ? '#191c21' : '#ffffff';
+    if (effectiveThemeStyle === 'newspaper') {
+      const editionColors: Record<typeof readerSettings.newspaperTheme, [string, string]> = {
+        classic: ['#f4efe4', '#171614'],
+        emerald: ['#007e3a', '#065f46'],
+        crimson: ['#9e162a', '#6b1523'],
+        navy: ['#123e82', '#173366'],
+        magenta: ['#c2185b', '#831843'],
+        orange: ['#f47521', '#9a3412'],
+      };
+      const pair = editionColors[readerSettings.newspaperTheme] ?? editionColors.classic;
+      themeColor = isDarkActive ? pair[1] : pair[0];
+    }
+
+    const meta = document.getElementById('theme-color-meta') as HTMLMetaElement | null;
+    if (meta) {
+      meta.content = themeColor;
+    }
+  }, [effectiveThemeStyle, readerSettings.newspaperTheme, systemDark, theme]);
 
   const isCompactReaderOpen = isNewspaperLayout
     ? duoEnv.mode === 'compact' && Boolean(activePaperStory)

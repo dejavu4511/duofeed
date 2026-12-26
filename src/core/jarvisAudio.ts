@@ -36,8 +36,12 @@ export const JARVIS_STYLE_PRESETS: Record<
   },
 };
 
+export type JarvisProviderMode = 'auto' | 'openrouter' | 'gemini';
+
 export interface JarvisUserConfig {
+  provider: JarvisProviderMode;
   apiKey: string;
+  openRouterApiKey: string;
   voice: string;
   customVoiceId: string;
   stylePreset: JarvisStylePresetId;
@@ -45,7 +49,9 @@ export interface JarvisUserConfig {
 
 const JARVIS_CONFIG_KEY = 'duofeed:jarvis:v1';
 const DEFAULT_JARVIS_CONFIG: JarvisUserConfig = {
+  provider: 'auto',
   apiKey: '',
+  openRouterApiKey: '',
   voice: 'Charon',
   customVoiceId: '',
   stylePreset: 'jarvis',
@@ -60,7 +66,13 @@ export function loadJarvisConfig(): JarvisUserConfig {
     if (!raw) return DEFAULT_JARVIS_CONFIG;
     const parsed = JSON.parse(raw) as Partial<JarvisUserConfig>;
     return {
+      provider:
+        parsed.provider === 'openrouter' || parsed.provider === 'gemini'
+          ? parsed.provider
+          : 'auto',
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
+      openRouterApiKey:
+        typeof parsed.openRouterApiKey === 'string' ? parsed.openRouterApiKey.trim() : '',
       voice:
         typeof parsed.voice === 'string' && parsed.voice.trim()
           ? parsed.voice.trim()
@@ -82,6 +94,7 @@ export function saveJarvisConfig(patch: Partial<JarvisUserConfig>): JarvisUserCo
     ...patch,
   };
   next.apiKey = next.apiKey.trim();
+  next.openRouterApiKey = next.openRouterApiKey.trim();
   next.customVoiceId = next.customVoiceId.trim();
   try {
     window.localStorage.setItem(JARVIS_CONFIG_KEY, JSON.stringify(next));
@@ -122,20 +135,36 @@ export function resolveEffectiveVoice(config: JarvisUserConfig): {
 
 export interface JarvisServerConfig {
   hasServerKey: boolean;
+  hasGeminiServerKey: boolean;
+  hasOpenRouterServerKey: boolean;
   model: string;
 }
 
 export async function fetchJarvisServerConfig(): Promise<JarvisServerConfig> {
   try {
     const res = await fetch(`${API_BASE}/api/jarvis/config`);
-    if (!res.ok) return { hasServerKey: false, model: 'gemini-3.8-flash-tts' };
+    if (!res.ok) {
+      return {
+        hasServerKey: false,
+        hasGeminiServerKey: false,
+        hasOpenRouterServerKey: false,
+        model: 'gemini-3.8-flash-tts',
+      };
+    }
     const data = (await res.json()) as Partial<JarvisServerConfig>;
     return {
       hasServerKey: Boolean(data.hasServerKey),
+      hasGeminiServerKey: Boolean(data.hasGeminiServerKey),
+      hasOpenRouterServerKey: Boolean(data.hasOpenRouterServerKey),
       model: typeof data.model === 'string' ? data.model : 'gemini-3.8-flash-tts',
     };
   } catch {
-    return { hasServerKey: false, model: 'gemini-3.8-flash-tts' };
+    return {
+      hasServerKey: false,
+      hasGeminiServerKey: false,
+      hasOpenRouterServerKey: false,
+      model: 'gemini-3.8-flash-tts',
+    };
   }
 }
 
@@ -146,6 +175,7 @@ export interface JarvisBriefResponse {
 
 export interface JarvisTtsResult {
   audioBuffer: ArrayBuffer | null;
+  engineLabel?: string;
   needsApiKey?: boolean;
   error?: string;
 }
@@ -292,18 +322,40 @@ export async function fetchJarvisBrief(
   };
 }
 
+function formatEngineLabel(voiceHeader: string | null, fallbackVoice: string): string {
+  if (!voiceHeader) return fallbackVoice;
+  if (voiceHeader.startsWith('openrouter:fish-audio/s3-pro')) {
+    return 'OpenRouter · Fish S3 ฟรี';
+  }
+  if (voiceHeader.startsWith('openrouter:fish-audio/s2.1-pro')) {
+    return 'OpenRouter · Fish S2.1 ฟรี';
+  }
+  if (voiceHeader.startsWith('openrouter:')) {
+    return 'OpenRouter AI';
+  }
+  if (voiceHeader.startsWith('gemini-3.8-flash-tts:')) {
+    return `Gemini · ${fallbackVoice}`;
+  }
+  return fallbackVoice;
+}
+
 export async function fetchJarvisGeminiTts(
   params: {
     text: string;
     voice: string;
     style: string;
+    provider?: JarvisProviderMode;
     apiKey?: string;
+    openRouterApiKey?: string;
   },
   signal?: AbortSignal,
 ): Promise<JarvisTtsResult> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (params.apiKey && params.apiKey.trim()) {
     headers['X-Gemini-Api-Key'] = params.apiKey.trim();
+  }
+  if (params.openRouterApiKey && params.openRouterApiKey.trim()) {
+    headers['X-OpenRouter-Api-Key'] = params.openRouterApiKey.trim();
   }
 
   const res = await fetch(`${API_BASE}/api/jarvis/tts`, {
@@ -314,6 +366,7 @@ export async function fetchJarvisGeminiTts(
       text: params.text,
       voice: params.voice,
       style: params.style,
+      provider: params.provider ?? 'auto',
     }),
   });
 
@@ -321,7 +374,10 @@ export async function fetchJarvisGeminiTts(
   if (res.ok && contentType.includes('audio/')) {
     const buf = await res.arrayBuffer();
     if (buf.byteLength > 256) {
-      return { audioBuffer: buf };
+      return {
+        audioBuffer: buf,
+        engineLabel: formatEngineLabel(res.headers.get('x-jarvis-voice'), params.voice),
+      };
     }
   }
 
@@ -339,7 +395,7 @@ export async function fetchJarvisGeminiTts(
 
   return {
     audioBuffer: null,
-    error: parsed.error || `ไม่สามารถสังเคราะห์เสียง Gemini TTS ได้ (HTTP ${res.status})`,
+    error: parsed.error || `ไม่สามารถสังเคราะห์เสียง AI ได้ (HTTP ${res.status})`,
   };
 }
 
