@@ -70,14 +70,7 @@ export function ArticleReaderPane({
     reattachKey: `${article?.id ?? ''}:${isCompact}`,
   });
 
-  const activeHtml =
-    !article
-      ? ''
-      : translation.viewMode === 'thai' && translation.bundle
-        ? translation.bundle.translatedHtml
-        : translation.viewMode === 'bilingual' && translation.bundle
-          ? translation.bundle.bilingualHtml
-          : article.contentHtml;
+  const activeHtml = translation.activeHtml;
 
   useEffect(() => {
     const container = contentRef.current;
@@ -118,12 +111,7 @@ export function ArticleReaderPane({
   // Avoid duplicating hero image if the article HTML already renders the exact same image URL
   const showHero =
     Boolean(article.imageUrl) && !article.contentHtml.includes(article.imageUrl || '');
-  const isTranslatedActive =
-    translation.viewMode !== 'original' && Boolean(translation.bundle);
-  const displayedTitle =
-    isTranslatedActive && translation.bundle
-      ? translation.bundle.translatedTitle
-      : article.title;
+  const displayedTitle = translation.displayTitle || article.title;
 
   const dragStyle = gesture.isDragging
     ? {
@@ -482,14 +470,38 @@ export function ArticleReaderPane({
           </div>
 
           <h2 className="reader-title">{displayedTitle}</h2>
-          {isTranslatedActive && displayedTitle !== article.title && (
+          {displayedTitle !== article.title && (
             <p className="reader-origin-title">{article.title}</p>
+          )}
+
+          {translation.hasPartialCachedView && translation.remainingBlocks > 0 && (
+            <div className="cached-translation-card" role="region" aria-label="ส่วนที่แปลภาษาไทยไว้แล้ว">
+              {translation.cachedSummaryPreview && (
+                <p className="cached-translation-summary">{translation.cachedSummaryPreview}</p>
+              )}
+              <div className="cached-translation-footer">
+                <span className="cached-translation-meta">
+                  {translation.cachedSummaryPreview
+                    ? `ดึงพาดหัวและคำโปรยที่แปลแล้วมาแสดง · เหลือเนื้อหา ${translation.remainingBlocks} ย่อหน้า`
+                    : `แสดงส่วนที่แปลแล้ว · เหลือเนื้อหา ${translation.remainingBlocks} ย่อหน้า`}
+                </span>
+                <button
+                  type="button"
+                  id="btn-translate-remaining"
+                  className="cached-translation-btn"
+                  onClick={translation.translateRemaining}
+                >
+                  <Languages size={13} aria-hidden="true" />
+                  แปลส่วนที่เหลือ
+                </button>
+              </div>
+            </div>
           )}
 
           {translation.isTranslating && (
             <div className="translate-status-bar translate-status-loading" role="status">
               <Loader2 size={14} className="spin" aria-hidden="true" />
-              <span>กำลังแปลบทความเป็นภาษาไทย...</span>
+              <span>กำลังแปลเนื้อหาส่วนที่เหลือเป็นภาษาไทย...</span>
             </div>
           )}
 

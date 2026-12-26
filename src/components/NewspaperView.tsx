@@ -158,14 +158,7 @@ export function NewspaperView({
     reattachKey: `${selectedArticle?.id ?? ''}:${duoEnv.mode === 'compact'}`,
   });
 
-  const activeStoryHtml =
-    !selectedArticle
-      ? ''
-      : storyTranslation.viewMode === 'thai' && storyTranslation.bundle
-        ? storyTranslation.bundle.translatedHtml
-        : storyTranslation.viewMode === 'bilingual' && storyTranslation.bundle
-          ? storyTranslation.bundle.bilingualHtml
-          : selectedArticle.contentHtml;
+  const activeStoryHtml = selectedArticle ? storyTranslation.activeHtml : '';
 
   useEffect(() => {
     const container = storyBodyRef.current;
@@ -522,15 +515,11 @@ export function NewspaperView({
             <span>{story.feedTitle}</span>
           </div>
           <h2 className="paper-story-headline">
-            {storyTranslation.viewMode !== 'original' && storyTranslation.bundle
-              ? storyTranslation.bundle.translatedTitle
-              : tTitle(story)}
+            {storyTranslation.displayTitle || story.title}
           </h2>
-          {storyTranslation.viewMode !== 'original' &&
-            storyTranslation.bundle &&
-            storyTranslation.bundle.translatedTitle !== story.title && (
-              <p className="reader-origin-title">{story.title}</p>
-            )}
+          {storyTranslation.displayTitle && storyTranslation.displayTitle !== story.title && (
+            <p className="reader-origin-title">{story.title}</p>
+          )}
           <div className="paper-byline">
             <span>โดย {story.author}</span>
             <span aria-hidden="true">·</span>
@@ -541,10 +530,36 @@ export function NewspaperView({
             <span>อ่าน ~{readMins} นาที</span>
           </div>
 
+          {storyTranslation.hasPartialCachedView && storyTranslation.remainingBlocks > 0 && (
+            <div className="cached-translation-card" role="region" aria-label="ส่วนที่แปลภาษาไทยไว้แล้ว">
+              {storyTranslation.cachedSummaryPreview && (
+                <p className="cached-translation-summary">
+                  {storyTranslation.cachedSummaryPreview}
+                </p>
+              )}
+              <div className="cached-translation-footer">
+                <span className="cached-translation-meta">
+                  {storyTranslation.cachedSummaryPreview
+                    ? `ดึงพาดหัวและคำโปรยที่แปลแล้วมาแสดง · เหลือเนื้อหา ${storyTranslation.remainingBlocks} ย่อหน้า`
+                    : `แสดงส่วนที่แปลแล้ว · เหลือเนื้อหา ${storyTranslation.remainingBlocks} ย่อหน้า`}
+                </span>
+                <button
+                  type="button"
+                  id="btn-paper-translate-remaining"
+                  className="cached-translation-btn"
+                  onClick={storyTranslation.translateRemaining}
+                >
+                  <Languages size={13} aria-hidden="true" />
+                  แปลส่วนที่เหลือ
+                </button>
+              </div>
+            </div>
+          )}
+
           {storyTranslation.isTranslating && (
             <div className="translate-status-bar translate-status-loading" role="status">
               <Loader2 size={14} className="spin" aria-hidden="true" />
-              <span>กำลังแปลบทความเป็นภาษาไทย...</span>
+              <span>กำลังแปลเนื้อหาส่วนที่เหลือเป็นภาษาไทย...</span>
             </div>
           )}
 

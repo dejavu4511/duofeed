@@ -178,16 +178,24 @@ export async function translateTextsToThai(
 
 const BLOCK_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption';
 
-/**
- * Translates an article's title and readable HTML blocks into both:
- * - Pure Thai HTML (preserving images, figures, and structure)
- * - Bilingual HTML (original block + Thai translation paragraph underneath)
- */
-export async function translateArticleToThai(
-  title: string,
-  contentHtml: string,
-  signal?: AbortSignal,
-): Promise<TranslatedArticleBundle> {
+export interface CachedArticleInspection {
+  cachedTitle: string | null;
+  cachedSummary: string | null;
+  translatedBlockCount: number;
+  totalBlockCount: number;
+  remainingBlockCount: number;
+  /** Non-null when at least one paragraph was already cached locally */
+  partialThaiHtml: string | null;
+  /** Non-null when ALL readable blocks in the article are already cached locally */
+  completeBundle: TranslatedArticleBundle | null;
+}
+
+function parseArticleDocs(contentHtml: string): {
+  thaiDoc: Document;
+  biDoc: Document;
+  thaiBlocks: HTMLElement[];
+  biBlocks: HTMLElement[];
+} {
   const parser = new DOMParser();
   const thaiDoc = parser.parseFromString(`<body>${contentHtml}</body>`, 'text/html');
   const biDoc = parser.parseFromString(`<body>${contentHtml}</body>`, 'text/html');
@@ -223,29 +231,27 @@ export async function translateArticleToThai(
     }
   }
 
-  // Cap at 40 blocks per article to stay fast and friendly to free-tier quotas
-  const limitedThaiBlocks = thaiBlocks.slice(0, 40);
-  const limitedBiBlocks = biBlocks.slice(0, 40);
+  return {
+    thaiDoc,
+    biDoc,
+    thaiBlocks: thaiBlocks.slice(0, 40),
+    biBlocks: biBlocks.slice(0, 40),
+  };
+}
 
-  const textsToTranslate = [
-    title.trim(),
-    ...limitedThaiBlocks.map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()),
-  ];
-
-  const { translations, provider } = await translateTextsToThai(
-    textsToTranslate,
-    'article',
-    signal,
-  );
-
-  const translatedTitle = translations[0] || title;
-
-  for (let i = 0; i < limitedThaiBlocks.length; i++) {
-    const translatedText = translations[i + 1];
+function applyTranslationsToDocs(
+  thaiDoc: Document,
+  biDoc: Document,
+  thaiBlocks: HTMLElement[],
+  biBlocks: HTMLElement[],
+  blockTranslations: Array<string | undefined>,
+): { translatedHtml: string; bilingualHtml: string } {
+  for (let i = 0; i < thaiBlocks.length; i++) {
+    const translatedText = blockTranslations[i];
     if (!translatedText) continue;
 
     // 1. Pure Thai DOM: replace text content while preserving any embedded <img> inside the block
-    const thaiEl = limitedThaiBlocks[i];
+    const thaiEl = thaiBlocks[i];
     const preservedImages = Array.from(thaiEl.querySelectorAll('img')).map((img) =>
       img.cloneNode(true),
     );
@@ -255,7 +261,7 @@ export async function translateArticleToThai(
     }
 
     // 2. Bilingual DOM: keep original block intact and insert Thai translation right after it
-    const biEl = limitedBiBlocks[i];
+    const biEl = biBlocks[i];
     if (biEl) {
       const translationNode = biDoc.createElement(
         biEl.tagName === 'LI' || biEl.tagName === 'FIGCAPTION' ? 'div' : 'p',
@@ -271,9 +277,124 @@ export async function translateArticleToThai(
   }
 
   return {
-    translatedTitle,
     translatedHtml: thaiDoc.body.innerHTML,
     bilingualHtml: biDoc.body.innerHTML,
+  };
+}
+
+/**
+ * Synchronously inspects local cache for an article's headline, summary, and paragraphs.
+ * Allows the reader to display already-translated parts immediately with zero API calls,
+ * and restore full articles instantly when all blocks were previously translated.
+ */
+export function inspectCachedArticleTranslation(
+  title: string,
+  summary: string,
+  contentHtml: string,
+): CachedArticleInspection {
+  const cachedTitle = getCachedThai(title) ?? null;
+  const cachedSummary = getCachedThai(summary) ?? null;
+
+  if (typeof DOMParser === 'undefined') {
+    return {
+      cachedTitle,
+      cachedSummary,
+      translatedBlockCount: 0,
+      totalBlockCount: 0,
+      remainingBlockCount: 0,
+      partialThaiHtml: null,
+      completeBundle: null,
+    };
+  }
+
+  const { thaiDoc, biDoc, thaiBlocks, biBlocks } = parseArticleDocs(contentHtml);
+  const blockHits = thaiBlocks.map((el) => {
+    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    return getCachedThai(text);
+  });
+
+  const translatedBlockCount = blockHits.filter(Boolean).length;
+  const totalBlockCount = thaiBlocks.length;
+  const remainingBlockCount = Math.max(0, totalBlockCount - translatedBlockCount);
+
+  if (translatedBlockCount === 0) {
+    return {
+      cachedTitle,
+      cachedSummary,
+      translatedBlockCount: 0,
+      totalBlockCount,
+      remainingBlockCount,
+      partialThaiHtml: null,
+      completeBundle: null,
+    };
+  }
+
+  const { translatedHtml, bilingualHtml } = applyTranslationsToDocs(
+    thaiDoc,
+    biDoc,
+    thaiBlocks,
+    biBlocks,
+    blockHits,
+  );
+
+  const isComplete =
+    remainingBlockCount === 0 && (Boolean(cachedTitle) || !needsThaiTranslation(title));
+
+  return {
+    cachedTitle,
+    cachedSummary,
+    translatedBlockCount,
+    totalBlockCount,
+    remainingBlockCount,
+    partialThaiHtml: translatedHtml,
+    completeBundle: isComplete
+      ? {
+          translatedTitle: cachedTitle || title,
+          translatedHtml,
+          bilingualHtml,
+          provider: 'cache',
+        }
+      : null,
+  };
+}
+
+/**
+ * Translates an article's title and readable HTML blocks into both:
+ * - Pure Thai HTML (preserving images, figures, and structure)
+ * - Bilingual HTML (original block + Thai translation paragraph underneath)
+ * Already-cached title or paragraphs are automatically reused from local cache with zero API calls.
+ */
+export async function translateArticleToThai(
+  title: string,
+  contentHtml: string,
+  signal?: AbortSignal,
+): Promise<TranslatedArticleBundle> {
+  const { thaiDoc, biDoc, thaiBlocks, biBlocks } = parseArticleDocs(contentHtml);
+
+  const textsToTranslate = [
+    title.trim(),
+    ...thaiBlocks.map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()),
+  ];
+
+  const { translations, provider } = await translateTextsToThai(
+    textsToTranslate,
+    'article',
+    signal,
+  );
+
+  const translatedTitle = translations[0] || title;
+  const { translatedHtml, bilingualHtml } = applyTranslationsToDocs(
+    thaiDoc,
+    biDoc,
+    thaiBlocks,
+    biBlocks,
+    translations.slice(1),
+  );
+
+  return {
+    translatedTitle,
+    translatedHtml,
+    bilingualHtml,
     provider,
   };
 }

@@ -641,6 +641,8 @@ export function App() {
   const activeArticleTranslation = useArticleTranslation(
     railArticle,
     readerSettings.translationStyle,
+    readerSettings.autoTranslateHeadlines,
+    railArticle ? translatedHeadlines[railArticle.id] : undefined,
   );
 
   const desktopSidebar =
