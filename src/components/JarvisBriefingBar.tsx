@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { AudioLines, ChevronDown, ChevronUp, Loader2, Pause, Play, Radio, X } from 'lucide-react';
+import {
+  AudioLines,
+  ChevronDown,
+  ChevronUp,
+  KeyRound,
+  Loader2,
+  Mic,
+  Pause,
+  Play,
+  Radio,
+  Settings,
+  X,
+} from 'lucide-react';
 import type { JarvisBriefingController } from '../hooks/useJarvisBriefing';
 
 interface JarvisBriefingBarProps {
@@ -17,18 +29,18 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
 
   const statusText =
     jarvis.status === 'briefing'
-      ? 'กำลังวิเคราะห์และเขียนบทสรุป...'
+      ? 'กำลังสรุปข่าวเป็นบทพูดไทย...'
       : jarvis.status === 'synthesizing'
-        ? 'กำลังสังเคราะห์เสียง British AI...'
+        ? `กำลังสร้างเสียงไทย Gemini AI (${jarvis.voiceLabel})...`
         : isPlaying
-          ? jarvis.voiceEngine === 'aura-british'
-            ? 'กำลังรายงาน · Aura British AI'
-            : 'กำลังรายงาน · iOS Speech'
+          ? `กำลังรายงาน · ${jarvis.voiceLabel}`
           : isPaused
             ? 'พักการรายงานชั่วคราว'
-            : jarvis.status === 'error'
-              ? 'เกิดข้อผิดพลาด'
-              : 'พร้อมรายงานครับท่าน';
+            : jarvis.needsApiKey
+              ? 'รอตั้งค่า Gemini API Key (ฟรี)'
+              : jarvis.status === 'error'
+                ? 'สร้างเสียงไม่สำเร็จ'
+                : `พร้อมรายงาน · ${jarvis.voiceLabel}`;
 
   const hasLongScript = Boolean(jarvis.script && jarvis.script.length > 140);
 
@@ -37,7 +49,7 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
       className="jarvis-hud-card"
       id="jarvis-briefing-bar"
       data-playing={isPlaying}
-      aria-label="J.A.R.V.I.S. Voice Briefing"
+      aria-label="J.A.R.V.I.S. รายงานข่าวเสียงภาษาไทย"
     >
       <div className="jarvis-hud-header">
         <div className="jarvis-hud-brand">
@@ -54,6 +66,18 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
               <i />
               <i />
             </span>
+          )}
+          {jarvis.onOpenSettings && (
+            <button
+              type="button"
+              id="btn-jarvis-settings"
+              className="icon-btn jarvis-close-btn"
+              aria-label="ตั้งค่าเสียง J.A.R.V.I.S. และ API Key"
+              title="ตั้งค่าเสียง J.A.R.V.I.S."
+              onClick={jarvis.onOpenSettings}
+            >
+              <Settings size={14} aria-hidden="true" />
+            </button>
           )}
           <button
             type="button"
@@ -81,29 +105,24 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
           ) : (
             <Play size={14} aria-hidden="true" />
           )}
-          {isBusy ? 'รอสักครู่' : isPlaying ? 'พัก' : isPaused ? 'เล่นต่อ' : 'ฟังอีกครั้ง'}
+          {isBusy ? 'รอสักครู่' : isPlaying ? 'พัก' : isPaused ? 'เล่นต่อ' : 'ฟังรายงาน'}
         </button>
 
-        <div className="jarvis-lang-switch" role="group" aria-label="เลือกภาษาเสียง J.A.R.V.I.S.">
-          <button
-            type="button"
-            id="btn-jarvis-lang-th"
-            aria-pressed={jarvis.lang === 'th'}
-            disabled={isBusy}
-            onClick={() => jarvis.changeLang('th')}
-          >
-            ไทย
-          </button>
-          <button
-            type="button"
-            id="btn-jarvis-lang-en"
-            aria-pressed={jarvis.lang === 'en'}
-            disabled={isBusy}
-            onClick={() => jarvis.changeLang('en')}
-          >
-            EN British
-          </button>
-        </div>
+        <button
+          type="button"
+          id="btn-jarvis-voice"
+          className="jarvis-chip-btn"
+          disabled={isBusy}
+          title={
+            jarvis.isCustomVoice
+              ? 'กำลังใช้เสียงคัสตอมจาก AI Studio (แตะเพื่อตั้งค่า)'
+              : 'แตะเพื่อสลับโทนเสียงผู้ชายไทย Gemini 3.8 Flash TTS'
+          }
+          onClick={jarvis.cycleVoice}
+        >
+          <Mic size={12} aria-hidden="true" />
+          {jarvis.voiceLabel}
+        </button>
 
         <button
           type="button"
@@ -114,20 +133,41 @@ export function JarvisBriefingBar({ jarvis }: JarvisBriefingBarProps) {
           {jarvis.rate.toFixed(jarvis.rate % 1 === 0 ? 1 : 2)}×
         </button>
 
-        {jarvis.lang === 'en' && (
-          <button
-            type="button"
-            id="btn-jarvis-hud-filter"
-            className="jarvis-chip-btn"
-            aria-pressed={jarvis.hudFilter}
-            title="เอฟเฟกต์เสียงก้องคล้ายหมวก Iron Man (Web Audio)"
-            onClick={jarvis.toggleHudFilter}
-          >
-            <Radio size={12} aria-hidden="true" />
-            HUD
-          </button>
-        )}
+        <button
+          type="button"
+          id="btn-jarvis-hud-filter"
+          className="jarvis-chip-btn"
+          aria-pressed={jarvis.hudFilter}
+          title="เอฟเฟกต์เสียงก้องคล้ายหมวก Iron Man (Web Audio)"
+          onClick={jarvis.toggleHudFilter}
+        >
+          <Radio size={12} aria-hidden="true" />
+          HUD
+        </button>
       </div>
+
+      {jarvis.needsApiKey && (
+        <div className="jarvis-setup-callout" role="status">
+          <div className="jarvis-setup-text">
+            <strong>เปิดใช้งานเสียงไทยเหมือนคนจริง (Gemini 3.8 Flash TTS)</strong>
+            <span>
+              รับ API Key ฟรีจาก Google AI Studio (ไม่ต้องผูกบัตร) แล้ววางในหน้าตั้งค่า หรือใส่ใน Cloudflare Secret ชื่อ{' '}
+              <code>GEMINI_API_KEY</code>
+            </span>
+          </div>
+          {jarvis.onOpenSettings && (
+            <button
+              type="button"
+              id="btn-jarvis-open-key-setup"
+              className="jarvis-setup-btn"
+              onClick={jarvis.onOpenSettings}
+            >
+              <KeyRound size={13} aria-hidden="true" />
+              ตั้งค่า API Key ฟรี
+            </button>
+          )}
+        </div>
+      )}
 
       {jarvis.error && (
         <div className="jarvis-hud-error" role="alert">

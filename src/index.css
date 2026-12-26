@@ -3353,6 +3353,185 @@ button {
   }
 }
 
+.jarvis-setup-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed light-dark(rgba(8, 145, 178, 0.4), rgba(56, 189, 248, 0.42));
+  background: light-dark(rgba(255, 255, 255, 0.72), rgba(15, 23, 34, 0.68));
+}
+
+.jarvis-setup-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.77rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  min-inline-size: 0;
+  flex: 1 1 190px;
+}
+
+.jarvis-setup-text strong {
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.jarvis-setup-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-sidebar);
+}
+
+.jarvis-setup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  background: light-dark(#0891b2, #0ea5e9);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.jarvis-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid light-dark(rgba(8, 145, 178, 0.28), rgba(56, 189, 248, 0.3));
+  background: light-dark(rgba(236, 254, 255, 0.45), rgba(12, 34, 46, 0.42));
+}
+
+.jarvis-settings-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jarvis-settings-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: light-dark(#0e7490, #7dd3fc);
+}
+
+.jarvis-settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jarvis-settings-row-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.jarvis-key-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.jarvis-saved-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.jarvis-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: light-dark(#0e7490, #38bdf8);
+  text-decoration: none;
+}
+
+.jarvis-ext-link:hover {
+  text-decoration: underline;
+}
+
+.jarvis-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.jarvis-input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  font-size: 0.82rem;
+}
+
+.jarvis-eye-btn {
+  flex-shrink: 0;
+}
+
+.jarvis-voice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.jarvis-voice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  min-inline-size: 0;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.jarvis-voice-card[data-selected="true"] {
+  border-color: light-dark(#0891b2, #38bdf8);
+  background: light-dark(rgba(8, 145, 178, 0.1), rgba(56, 189, 248, 0.16));
+}
+
+.jarvis-voice-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.jarvis-voice-desc {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
 
 
 

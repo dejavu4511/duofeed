@@ -716,11 +716,17 @@ app.post('/api/translate', async (req, res) => {
   }
 });
 
+app.get('/api/jarvis/config', (_req, res) => {
+  res.json({
+    hasServerKey: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 10),
+    model: 'gemini-3.8-flash-tts',
+  });
+});
+
 app.post('/api/jarvis/brief', async (req, res) => {
   const title = String(req.body?.title ?? '').trim().slice(0, 300);
   const content = String(req.body?.content ?? '').trim().slice(0, 4000);
   const source = String(req.body?.source ?? 'DuoFeed').trim().slice(0, 80) || 'DuoFeed';
-  const lang = req.body?.lang === 'en' ? 'en' : 'th';
 
   if (!title && !content) {
     res.status(400).json({ error: 'ไม่มีเนื้อหาสำหรับสรุปเสียง' });
@@ -733,46 +739,30 @@ app.post('/api/jarvis/brief', async (req, res) => {
       .replace(/https?:\/\/\S+/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 1200);
+      .slice(0, 1100);
 
   const lead = content
     .split(/(?<=[.!?。])\s+/)
     .slice(0, 3)
     .join(' ')
-    .slice(0, 420);
+    .slice(0, 400);
 
   try {
+    const hasThai = (title.match(/[\u0E00-\u0E7F]/g) || []).length > 4;
     let script;
-    if (lang === 'th') {
-      const hasThai = (title.match(/[\u0E00-\u0E7F]/g) || []).length > 4;
-      if (hasThai) {
-        script = clean(
-          `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${title} ${lead} จบการรายงานครับท่าน`,
-        );
-      } else {
-        const [tTitle, tLead] = await translateTextsGoogleGtx([title, lead], 'th');
-        script = clean(
-          `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${tTitle || title} ${
-            tLead || ''
-          } จบการรายงานครับท่าน`,
-        );
-      }
+    if (hasThai) {
+      script = clean(
+        `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${title} ${lead} จบการรายงานครับท่าน`,
+      );
     } else {
-      const hasThai = (title.match(/[\u0E00-\u0E7F]/g) || []).length > 4;
-      if (hasThai) {
-        const [eTitle, eLead] = await translateTextsGoogleGtx([title, lead], 'en');
-        script = clean(
-          `Sir, here is a brief update from ${source}. ${eTitle || title}. ${
-            eLead || ''
-          } That concludes the briefing, Sir.`,
-        );
-      } else {
-        script = clean(
-          `Sir, here is a brief update from ${source}. ${title}. ${lead} That concludes the briefing, Sir.`,
-        );
-      }
+      const [tTitle, tLead] = await translateTextsGoogleGtx([title, lead], 'th');
+      script = clean(
+        `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${tTitle || title} ${
+          tLead || ''
+        } จบการรายงานครับท่าน`,
+      );
     }
-    res.json({ script, lang, provider: 'fallback' });
+    res.json({ script, provider: 'fallback' });
   } catch (err) {
     res.status(502).json({
       error: err instanceof Error ? err.message : 'ไม่สามารถสร้างบทสรุปเสียงได้',
@@ -780,8 +770,111 @@ app.post('/api/jarvis/brief', async (req, res) => {
   }
 });
 
-app.post('/api/jarvis/tts', (_req, res) => {
-  res.json({ fallback: 'browser-speech' });
+app.post('/api/jarvis/tts', async (req, res) => {
+  const text = String(req.body?.text ?? '').trim().slice(0, 1400);
+  const rawVoice = typeof req.body?.voice === 'string' ? req.body.voice.trim() : '';
+  const voice = /^[A-Za-z0-9_.-]{2,128}$/.test(rawVoice) ? rawVoice : 'Charon';
+  const rawStyle = typeof req.body?.style === 'string' ? req.body.style.trim().slice(0, 160) : '';
+  const style =
+    rawStyle ||
+    'calm, polished, composed male AI assistant delivering a clear natural Thai news briefing';
+
+  if (!text) {
+    res.status(400).json({ error: 'ไม่มีข้อความสำหรับสร้างเสียง' });
+    return;
+  }
+
+  const headerKey = String(req.headers['x-gemini-api-key'] ?? '').trim();
+  const apiKey = String(process.env.GEMINI_API_KEY ?? '').trim() || headerKey;
+  if (!apiKey) {
+    res.json({ needsApiKey: true });
+    return;
+  }
+
+  try {
+    const geminiRes = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'gemini-3.8-flash-tts',
+        input: [
+          {
+            type: 'user_input',
+            content: [
+              {
+                type: 'text',
+                text,
+                annotations: [{ type: 'speech_metadata', style }],
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
+        generation_config: { speech_config: [{ voice }] },
+      }),
+    });
+
+    if (!geminiRes.ok) {
+      const errText = await geminiRes.text().catch(() => '');
+      let detail = '';
+      try {
+        detail = JSON.parse(errText)?.error?.message || '';
+      } catch {
+        detail = errText.slice(0, 160);
+      }
+      if (geminiRes.status === 401 || geminiRes.status === 403) {
+        res.status(401).json({
+          error: 'Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์เรียกใช้งาน',
+          detail,
+        });
+        return;
+      }
+      if (geminiRes.status === 429) {
+        res.status(429).json({
+          error: 'โควตา Gemini TTS ฟรีช่วงนี้เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่',
+          detail,
+        });
+        return;
+      }
+      res.status(502).json({
+        error: `Gemini TTS สร้างเสียงไม่สำเร็จ (HTTP ${geminiRes.status})${detail ? `: ${detail.slice(0, 120)}` : ''}`,
+      });
+      return;
+    }
+
+    const payload = await geminiRes.json();
+    let audioB64 = '';
+    if (Array.isArray(payload?.steps)) {
+      for (let i = payload.steps.length - 1; i >= 0; i--) {
+        const step = payload.steps[i];
+        if (step?.type !== 'model_output' || !Array.isArray(step.content)) continue;
+        const part = [...step.content].reverse().find((p) => p?.type === 'audio' && p?.data);
+        if (part?.data) {
+          audioB64 = part.data;
+          break;
+        }
+      }
+    }
+    if (!audioB64 && payload?.output_audio?.data) {
+      audioB64 = payload.output_audio.data;
+    }
+    if (!audioB64) {
+      res.status(502).json({ error: 'Gemini TTS ไม่ได้ส่งไฟล์เสียงกลับมา' });
+      return;
+    }
+
+    const buf = Buffer.from(audioB64, 'base64');
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('X-Jarvis-Voice', `gemini-3.8-flash-tts:${voice}`);
+    res.send(buf);
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'เชื่อมต่อ Gemini TTS ไม่สำเร็จ',
+    });
+  }
 });
 
 if (process.env.NODE_ENV === 'production') {

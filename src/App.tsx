@@ -63,6 +63,7 @@ export function App() {
 
   const [isAddFeedOpen, setIsAddFeedOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsFocusSection, setSettingsFocusSection] = useState<'jarvis' | null>(null);
 
   const drawerRef = useRef<HTMLDialogElement>(null);
   const undoTimerRef = useRef<number | null>(null);
@@ -646,7 +647,10 @@ export function App() {
     railArticle ? translatedHeadlines[railArticle.id] : undefined,
   );
 
-  const jarvisBriefing = useJarvisBriefing(railArticle);
+  const jarvisBriefing = useJarvisBriefing(railArticle, () => {
+    setSettingsFocusSection('jarvis');
+    setIsSettingsOpen(true);
+  });
 
   const desktopSidebar =
     duoEnv.mode === 'desktop' ? (
@@ -1006,12 +1010,16 @@ export function App() {
 
       <SettingsDialog
         open={isSettingsOpen}
+        focusSection={settingsFocusSection}
         theme={theme}
         systemDark={systemDark}
         readerSettings={readerSettings}
         onChangeTheme={setTheme}
         onUpdateReaderSettings={handleUpdateReaderSettings}
-        onClose={() => setIsSettingsOpen(false)}
+        onClose={() => {
+          setIsSettingsOpen(false);
+          setSettingsFocusSection(null);
+        }}
       />
     </div>
   );

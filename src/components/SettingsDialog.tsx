@@ -1,10 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Monitor, Moon, RotateCw, Sun, X } from 'lucide-react';
+import {
+  AudioLines,
+  Check,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Monitor,
+  Moon,
+  RotateCw,
+  Sun,
+  X,
+} from 'lucide-react';
+import {
+  fetchJarvisServerConfig,
+  JARVIS_STYLE_PRESETS,
+  JARVIS_VOICE_OPTIONS,
+  type JarvisStylePresetId,
+  type JarvisUserConfig,
+  loadJarvisConfig,
+  saveJarvisConfig,
+} from '../core/jarvisAudio';
 import type { ReaderSettings, ThemePreference } from '../core/types';
 import { APP_ICON_OPTIONS } from '../utils/appIcon';
 
 interface SettingsDialogProps {
   open: boolean;
+  focusSection?: 'jarvis' | null;
   theme: ThemePreference;
   systemDark: boolean;
   readerSettings: ReaderSettings;
@@ -15,6 +36,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({
   open,
+  focusSection = null,
   theme,
   systemDark,
   readerSettings,
@@ -23,7 +45,12 @@ export function SettingsDialog({
   onClose,
 }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const jarvisSectionRef = useRef<HTMLDivElement>(null);
   const [iconChanged, setIconChanged] = useState(false);
+  const [jarvisConfig, setJarvisConfig] = useState<JarvisUserConfig>(() => loadJarvisConfig());
+  const [hasServerGeminiKey, setHasServerGeminiKey] = useState<boolean | null>(null);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [jarvisSavedNotice, setJarvisSavedNotice] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -34,6 +61,28 @@ export function SettingsDialog({
       dialog.close();
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void fetchJarvisServerConfig().then((cfg) => {
+      if (!cancelled) setHasServerGeminiKey(cfg.hasServerKey);
+    });
+    if (focusSection === 'jarvis') {
+      requestAnimationFrame(() => {
+        jarvisSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [focusSection, open]);
+
+  const updateJarvis = (patch: Partial<JarvisUserConfig>) => {
+    const next = saveJarvisConfig(patch);
+    setJarvisConfig(next);
+    setJarvisSavedNotice(true);
+  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -459,6 +508,145 @@ export function SettingsDialog({
             >
               Serif (หนังสือ)
             </button>
+          </div>
+        </div>
+
+        <div
+          ref={jarvisSectionRef}
+          id="settings-jarvis-section"
+          className="jarvis-settings-section"
+        >
+          <div className="jarvis-settings-head">
+            <div className="field-label jarvis-settings-title">
+              <AudioLines size={15} aria-hidden="true" />
+              J.A.R.V.I.S. เสียงอ่านข่าวไทย (Gemini 3.8 Flash TTS)
+            </div>
+            <div className="discover-desc">
+              เสียงสังเคราะห์ระดับสตูดิโอภาษาไทยเหมือนคนจริง ฟรีผ่าน Google AI Studio — รองรับทั้งเสียงผู้ชายสำเร็จรูปและเสียงโคลนส่วนตัว (Voice Replication)
+            </div>
+          </div>
+
+          <div className="jarvis-settings-block">
+            <div className="jarvis-settings-row-label">
+              <label htmlFor="input-jarvis-api-key">Google AI Studio API Key (ฟรี)</label>
+              {hasServerGeminiKey ? (
+                <span className="jarvis-key-badge" data-ready="true">
+                  <Check size={11} aria-hidden="true" />
+                  ตั้งค่าบน Cloudflare แล้ว
+                </span>
+              ) : jarvisConfig.apiKey ? (
+                <span className="jarvis-key-badge" data-ready="true">
+                  <Check size={11} aria-hidden="true" />
+                  บันทึกบนเครื่องนี้แล้ว
+                </span>
+              ) : (
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="jarvis-ext-link"
+                >
+                  สร้าง Key ฟรี
+                  <ExternalLink size={11} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+            <div className="jarvis-input-row">
+              <input
+                id="input-jarvis-api-key"
+                type={showApiKey ? 'text' : 'password'}
+                className="text-input jarvis-input"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={
+                  hasServerGeminiKey
+                    ? 'ใช้ GEMINI_API_KEY จากเซิร์ฟเวอร์แล้ว (ไม่ต้องกรอก)'
+                    : 'วาง AIza... จาก Google AI Studio'
+                }
+                value={jarvisConfig.apiKey}
+                onChange={(e) => updateJarvis({ apiKey: e.target.value })}
+              />
+              <button
+                type="button"
+                className="icon-btn jarvis-eye-btn"
+                aria-label={showApiKey ? 'ซ่อน API Key' : 'แสดง API Key'}
+                onClick={() => setShowApiKey((prev) => !prev)}
+              >
+                {showApiKey ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+              </button>
+            </div>
+            <div className="discover-desc">
+              Tip: ใส่ใน Cloudflare Workers → Settings → Variables and Secrets ชื่อ <code>GEMINI_API_KEY</code> จะใช้ได้ทุกเครื่องโดยไม่ต้องกรอกที่นี่
+            </div>
+          </div>
+
+          <div className="jarvis-settings-block">
+            <div className="jarvis-settings-row-label">
+              <span>เลือกโทนเสียงผู้ชายไทย</span>
+              {jarvisSavedNotice && <span className="jarvis-saved-pill">บันทึกแล้ว</span>}
+            </div>
+            <div className="jarvis-voice-grid" role="radiogroup" aria-label="เลือกเสียง J.A.R.V.I.S.">
+              {JARVIS_VOICE_OPTIONS.map((v) => {
+                const selected = !jarvisConfig.customVoiceId && jarvisConfig.voice === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className="jarvis-voice-card"
+                    data-selected={selected ? 'true' : 'false'}
+                    onClick={() => updateJarvis({ voice: v.id, customVoiceId: '' })}
+                  >
+                    <span className="jarvis-voice-name">{v.label}</span>
+                    <span className="jarvis-voice-desc">{v.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="jarvis-settings-block">
+            <div className="jarvis-settings-row-label">
+              <span>สไตล์การรายงานข่าว</span>
+            </div>
+            <div className="segmented" role="group" aria-label="เลือกสไตล์การรายงานข่าว">
+              {(Object.keys(JARVIS_STYLE_PRESETS) as JarvisStylePresetId[]).map((presetKey) => (
+                <button
+                  key={presetKey}
+                  type="button"
+                  aria-pressed={jarvisConfig.stylePreset === presetKey}
+                  onClick={() => updateJarvis({ stylePreset: presetKey })}
+                >
+                  {JARVIS_STYLE_PRESETS[presetKey].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="jarvis-settings-block">
+            <div className="jarvis-settings-row-label">
+              <label htmlFor="input-jarvis-custom-voice">เสียงโคลนส่วนตัว / Custom Voice ID (ไม่บังคับ)</label>
+              <a
+                href="https://aistudio.google.com/generate-speech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="jarvis-ext-link"
+              >
+                สร้างเสียงใน AI Studio
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            </div>
+            <input
+              id="input-jarvis-custom-voice"
+              type="text"
+              className="text-input jarvis-input"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="วาง voice_... (ถ้าโคลนเสียงตัวเองหรือออกแบบเสียงไว้)"
+              value={jarvisConfig.customVoiceId}
+              onChange={(e) => updateJarvis({ customVoiceId: e.target.value })}
+            />
           </div>
         </div>
 

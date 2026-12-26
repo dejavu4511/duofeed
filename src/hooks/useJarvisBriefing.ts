@@ -3,13 +3,17 @@ import {
   type ActivePlaybackHandle,
   extractPlainTextFromHtml,
   fetchJarvisBrief,
-  fetchJarvisNeuralTts,
-  type JarvisLang,
-  type JarvisVoiceEngine,
-  playBrowserSpeech,
+  fetchJarvisGeminiTts,
+  JARVIS_STYLE_PRESETS,
+  JARVIS_VOICE_OPTIONS,
+  type JarvisUserConfig,
+  loadJarvisConfig,
   playHudPowerDown,
   playHudPowerUp,
   playNeuralAudio,
+  resolveEffectiveVoice,
+  saveJarvisConfig,
+  subscribeJarvisConfig,
   unlockJarvisAudio,
 } from '../core/jarvisAudio';
 import type { Article } from '../core/types';
@@ -19,18 +23,20 @@ export type JarvisStatus = 'idle' | 'briefing' | 'synthesizing' | 'playing' | 'p
 export interface JarvisBriefingController {
   isOpen: boolean;
   status: JarvisStatus;
-  lang: JarvisLang;
   rate: number;
   hudFilter: boolean;
+  voiceLabel: string;
+  isCustomVoice: boolean;
   script: string | null;
-  voiceEngine: JarvisVoiceEngine | null;
+  needsApiKey: boolean;
   error: string | null;
-  startBriefing: (overrideLang?: JarvisLang) => void;
+  startBriefing: () => void;
   togglePlayPause: () => void;
   stopAndClose: () => void;
-  changeLang: (next: JarvisLang) => void;
+  cycleVoice: () => void;
   cycleRate: () => void;
   toggleHudFilter: () => void;
+  onOpenSettings?: () => void;
 }
 
 const RATES = [0.9, 1.0, 1.15, 1.25] as const;
@@ -40,7 +46,7 @@ interface JarvisSessionState {
   isOpen: boolean;
   status: JarvisStatus;
   script: string | null;
-  voiceEngine: JarvisVoiceEngine | null;
+  needsApiKey: boolean;
   error: string | null;
 }
 
@@ -48,31 +54,42 @@ const IDLE_SESSION: Omit<JarvisSessionState, 'articleId'> = {
   isOpen: false,
   status: 'idle',
   script: null,
-  voiceEngine: null,
+  needsApiKey: false,
   error: null,
 };
 
 /**
- * Orchestrates J.A.R.V.I.S. news briefings:
- * 1. Unlocks iOS Safari Web Audio & plays subtle HUD power-up chime on user gesture
- * 2. Generates a concise spoken J.A.R.V.I.S. briefing via /api/jarvis/brief (cached per article/lang)
- * 3. Plays English via Cloudflare Workers AI Deepgram Aura (British male 'helios') + Web Audio Helmet HUD Filter,
- *    or Thai / fallback via iOS-safe chunked Web Speech API
+ * Orchestrates Thai-only J.A.R.V.I.S. voice briefings powered by:
+ * 1. /api/jarvis/brief (Workers AI Gemma 4 -> SEA-LION v4 -> GTX Thai fallback)
+ * 2. /api/jarvis/tts (Google Gemini 3.8 Flash TTS — studio Thai male voices or custom voice_... ID)
+ * 3. Web Audio API playback with optional Thai-tuned Iron Man Helmet HUD acoustic filter
  */
-export function useJarvisBriefing(article: Article | null): JarvisBriefingController {
+export function useJarvisBriefing(
+  article: Article | null,
+  onOpenSettings?: () => void,
+): JarvisBriefingController {
   const articleId = article?.id ?? '';
 
   const [session, setSession] = useState<JarvisSessionState>({
     articleId,
     ...IDLE_SESSION,
   });
-  const [lang, setLang] = useState<JarvisLang>('th');
+  const [config, setConfig] = useState<JarvisUserConfig>(() => loadJarvisConfig());
   const [rate, setRate] = useState<number>(1.0);
   const [hudFilter, setHudFilter] = useState<boolean>(true);
 
+  useEffect(() => {
+    return subscribeJarvisConfig(() => {
+      setConfig(loadJarvisConfig());
+    });
+  }, []);
+
   const activeSession =
     session.articleId === articleId ? session : { articleId, ...IDLE_SESSION };
-  const { isOpen, status, script, voiceEngine, error } = activeSession;
+  const { isOpen, status, script, needsApiKey, error } = activeSession;
+
+  const { displayLabel: voiceLabel } = resolveEffectiveVoice(config);
+  const isCustomVoice = Boolean(config.customVoiceId);
 
   const handleRef = useRef<ActivePlaybackHandle | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -80,6 +97,7 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
   const audioCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
   const rateRef = useRef(rate);
   const hudFilterRef = useRef(hudFilter);
+  const configRef = useRef(config);
 
   useEffect(() => {
     rateRef.current = rate;
@@ -88,6 +106,10 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
   useEffect(() => {
     hudFilterRef.current = hudFilter;
   }, [hudFilter]);
+
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
 
   const stopPlaybackOnly = useCallback((withChime = false) => {
     abortRef.current?.abort();
@@ -110,7 +132,7 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
   const runSpeak = useCallback(
     async (
       targetArticle: Article,
-      targetLang: JarvisLang,
+      currentConfig: JarvisUserConfig,
       useHudFilter: boolean,
       playbackRate: number,
     ) => {
@@ -127,82 +149,83 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
         }));
       };
 
-      patchSession({ isOpen: true, error: null });
+      patchSession({ isOpen: true, error: null, needsApiKey: false });
 
       try {
-        const scriptKey = `${targetId}:${targetLang}`;
-        let spokenScript = scriptCacheRef.current.get(scriptKey);
+        let spokenScript = scriptCacheRef.current.get(targetId);
 
         if (!spokenScript) {
           patchSession({ status: 'briefing' });
-          const plainContent = extractPlainTextFromHtml(targetArticle.contentHtml) || targetArticle.summary;
+          const plainContent =
+            extractPlainTextFromHtml(targetArticle.contentHtml) || targetArticle.summary;
           const brief = await fetchJarvisBrief(
             {
               title: targetArticle.title,
               content: plainContent,
               source: targetArticle.feedTitle,
-              lang: targetLang,
             },
             controller.signal,
           );
           if (controller.signal.aborted) return;
           spokenScript = brief.script;
-          scriptCacheRef.current.set(scriptKey, spokenScript);
+          scriptCacheRef.current.set(targetId, spokenScript);
         }
 
         patchSession({ script: spokenScript });
 
-        // English mode tries Cloudflare Workers AI Deepgram Aura British male ('helios') first!
-        if (targetLang === 'en') {
-          const audioKey = `${scriptKey}:helios`;
-          let audioBuf = audioCacheRef.current.get(audioKey) ?? null;
+        const { voiceId } = resolveEffectiveVoice(currentConfig);
+        const stylePrompt =
+          JARVIS_STYLE_PRESETS[currentConfig.stylePreset]?.prompt ||
+          JARVIS_STYLE_PRESETS.jarvis.prompt;
+        const audioKey = `${targetId}:${voiceId}:${currentConfig.stylePreset}`;
 
-          if (!audioBuf) {
-            patchSession({ status: 'synthesizing' });
-            const tts = await fetchJarvisNeuralTts(spokenScript, 'helios', controller.signal);
-            if (controller.signal.aborted) return;
-            if (tts.audioBuffer) {
-              audioBuf = tts.audioBuffer;
-              audioCacheRef.current.set(audioKey, audioBuf);
-            }
-          }
+        let audioBuf = audioCacheRef.current.get(audioKey) ?? null;
 
-          if (audioBuf) {
-            const handle = await playNeuralAudio(audioBuf, {
-              rate: playbackRate,
-              hudFilter: useHudFilter,
-              onEnded: () => {
-                handleRef.current = null;
-                patchSession({ status: 'idle' });
-                playHudPowerDown();
-              },
-            });
-            if (controller.signal.aborted) {
-              handle.stop();
-              return;
-            }
-            handleRef.current = handle;
-            patchSession({ voiceEngine: 'aura-british', status: 'playing' });
+        if (!audioBuf) {
+          patchSession({ status: 'synthesizing' });
+          const tts = await fetchJarvisGeminiTts(
+            {
+              text: spokenScript,
+              voice: voiceId,
+              style: stylePrompt,
+              apiKey: currentConfig.apiKey || undefined,
+            },
+            controller.signal,
+          );
+          if (controller.signal.aborted) return;
+
+          if (tts.needsApiKey) {
+            patchSession({ status: 'idle', needsApiKey: true, error: null });
             return;
           }
+
+          if (!tts.audioBuffer) {
+            patchSession({
+              status: 'error',
+              error: tts.error || 'ไม่สามารถสังเคราะห์เสียง Gemini 3.8 Flash TTS ได้',
+            });
+            return;
+          }
+
+          audioBuf = tts.audioBuffer;
+          audioCacheRef.current.set(audioKey, audioBuf);
         }
 
-        // Thai mode (and fallback when Neural TTS unavailable): iOS-safe chunked Web Speech API
-        const handle = playBrowserSpeech(spokenScript, {
-          lang: targetLang,
+        const handle = await playNeuralAudio(audioBuf, {
           rate: playbackRate,
+          hudFilter: useHudFilter,
           onEnded: () => {
             handleRef.current = null;
             patchSession({ status: 'idle' });
             playHudPowerDown();
           },
-          onError: (msg) => {
-            handleRef.current = null;
-            patchSession({ status: 'error', error: msg });
-          },
         });
+        if (controller.signal.aborted) {
+          handle.stop();
+          return;
+        }
         handleRef.current = handle;
-        patchSession({ voiceEngine: 'ios-speech', status: 'playing' });
+        patchSession({ status: 'playing', needsApiKey: false, error: null });
       } catch (err) {
         if (controller.signal.aborted) return;
         patchSession({
@@ -214,19 +237,14 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
     [stopPlaybackOnly],
   );
 
-  const startBriefing = useCallback(
-    (overrideLang?: JarvisLang) => {
-      if (!article) return;
-      unlockJarvisAudio();
-      playHudPowerUp();
-      const targetLang = overrideLang ?? lang;
-      if (overrideLang && overrideLang !== lang) {
-        setLang(overrideLang);
-      }
-      void runSpeak(article, targetLang, hudFilterRef.current, rateRef.current);
-    },
-    [article, lang, runSpeak],
-  );
+  const startBriefing = useCallback(() => {
+    if (!article) return;
+    unlockJarvisAudio();
+    playHudPowerUp();
+    const latestConfig = loadJarvisConfig();
+    setConfig(latestConfig);
+    void runSpeak(article, latestConfig, hudFilterRef.current, rateRef.current);
+  }, [article, runSpeak]);
 
   const togglePlayPause = useCallback(() => {
     if (!article) return;
@@ -239,9 +257,11 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
       setSession((prev) => ({ ...prev, articleId, status: 'playing' }));
     } else if (status === 'idle' || status === 'error') {
       playHudPowerUp();
-      void runSpeak(article, lang, hudFilterRef.current, rateRef.current);
+      const latestConfig = loadJarvisConfig();
+      setConfig(latestConfig);
+      void runSpeak(article, latestConfig, hudFilterRef.current, rateRef.current);
     }
-  }, [article, articleId, lang, runSpeak, status]);
+  }, [article, articleId, runSpeak, status]);
 
   const stopAndClose = useCallback(() => {
     stopPlaybackOnly(status === 'playing' || status === 'paused');
@@ -254,18 +274,23 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
     }));
   }, [articleId, status, stopPlaybackOnly]);
 
-  const changeLang = useCallback(
-    (next: JarvisLang) => {
-      if (next === lang) return;
-      setLang(next);
-      if (article && isOpen) {
-        unlockJarvisAudio();
-        playHudPowerUp();
-        void runSpeak(article, next, hudFilterRef.current, rateRef.current);
-      }
-    },
-    [article, isOpen, lang, runSpeak],
-  );
+  const cycleVoice = useCallback(() => {
+    const current = configRef.current;
+    // If user configured a custom voice_... ID, open settings instead of overwriting it silently
+    if (current.customVoiceId) {
+      onOpenSettings?.();
+      return;
+    }
+    const idx = JARVIS_VOICE_OPTIONS.findIndex((v) => v.id === current.voice);
+    const nextVoice = JARVIS_VOICE_OPTIONS[(idx + 1) % JARVIS_VOICE_OPTIONS.length].id;
+    const nextConfig = saveJarvisConfig({ voice: nextVoice });
+    setConfig(nextConfig);
+    if (article && isOpen && !needsApiKey) {
+      unlockJarvisAudio();
+      playHudPowerUp();
+      void runSpeak(article, nextConfig, hudFilterRef.current, rateRef.current);
+    }
+  }, [article, isOpen, needsApiKey, onOpenSettings, runSpeak]);
 
   const cycleRate = useCallback(() => {
     const idx = RATES.indexOf(rate as (typeof RATES)[number]);
@@ -277,27 +302,28 @@ export function useJarvisBriefing(article: Article | null): JarvisBriefingContro
   const toggleHudFilter = useCallback(() => {
     const next = !hudFilter;
     setHudFilter(next);
-    // If currently playing Neural audio, restart seamlessly with toggled HUD acoustic filter
-    if (article && voiceEngine === 'aura-british' && (status === 'playing' || status === 'paused')) {
+    if (article && (status === 'playing' || status === 'paused')) {
       unlockJarvisAudio();
-      void runSpeak(article, lang, next, rateRef.current);
+      void runSpeak(article, configRef.current, next, rateRef.current);
     }
-  }, [article, hudFilter, lang, runSpeak, status, voiceEngine]);
+  }, [article, hudFilter, runSpeak, status]);
 
   return {
     isOpen,
     status,
-    lang,
     rate,
     hudFilter,
+    voiceLabel,
+    isCustomVoice,
     script,
-    voiceEngine,
+    needsApiKey,
     error,
     startBriefing,
     togglePlayPause,
     stopAndClose,
-    changeLang,
+    cycleVoice,
     cycleRate,
     toggleHudFilter,
+    onOpenSettings,
   };
 }

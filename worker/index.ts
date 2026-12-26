@@ -3,6 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 export interface Env {
   ASSETS?: Fetcher;
   AI?: Ai;
+  GEMINI_API_KEY?: string;
 }
 
 const CACHE_TTL_SECONDS = 300; // 5 minutes at Cloudflare Edge
@@ -21,7 +22,7 @@ const xmlParser = new XMLParser({
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Gemini-Api-Key',
 };
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -1215,25 +1216,30 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/jarvis/config' && request.method === 'GET') {
+      return jsonResponse({
+        hasServerKey: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 10),
+        model: 'gemini-3.8-flash-tts',
+      });
+    }
+
     if (url.pathname === '/api/jarvis/brief' && request.method === 'POST') {
       try {
         const body = (await request.json()) as {
           title?: unknown;
           content?: unknown;
           source?: unknown;
-          lang?: unknown;
         };
         const title = String(body?.title ?? '').trim().slice(0, 300);
         const content = String(body?.content ?? '').trim().slice(0, 4000);
         const source = String(body?.source ?? 'DuoFeed').trim().slice(0, 80) || 'DuoFeed';
-        const lang: 'th' | 'en' = body?.lang === 'en' ? 'en' : 'th';
 
         if (!title && !content) {
           return jsonResponse({ error: 'ไม่มีเนื้อหาสำหรับสรุปเสียง' }, 400);
         }
 
         const hash = await sha256Hex(
-          JSON.stringify({ v: 1, title, content: content.slice(0, 1800), source, lang }),
+          JSON.stringify({ v: 2, title, content: content.slice(0, 1800), source, lang: 'th' }),
         );
         const cacheKeyUrl = new URL('/api/jarvis/brief', url.origin);
         cacheKeyUrl.searchParams.set('h', hash);
@@ -1269,7 +1275,6 @@ export default {
               }
             }
           }
-          // Accept plain text if clean and not raw JSON garbage
           if (cleaned.length > 25 && !cleaned.startsWith('{') && !cleaned.startsWith('[')) {
             return cleaned;
           }
@@ -1282,24 +1287,15 @@ export default {
             .replace(/https?:\/\/\S+/g, '')
             .replace(/\s+/g, ' ')
             .trim()
-            .slice(0, 1300);
+            .slice(0, 1100);
 
-        const systemPrompt =
-          lang === 'en'
-            ? [
-                'You are J.A.R.V.I.S., a calm, refined British gentleman AI assistant delivering a crisp spoken news briefing to your user ("Sir").',
-                'Rewrite the article into a natural spoken briefing of 75 to 120 words (35–50 seconds spoken).',
-                'Start with a brief polished greeting mentioning the source (e.g., "Sir, a brief update from MacRumors." or "Good day, Sir. Here is the latest from TechCrunch."), highlight the key takeaway and why it matters with understated poise, and close cleanly (e.g., "That concludes the briefing, Sir.").',
-                'Use plain natural spoken sentences ONLY — strictly NO markdown, NO bullet points, NO hashtags, NO emojis, NO URLs.',
-                'Return ONLY valid JSON: {"script": "..."}',
-              ].join('\n')
-            : [
-                'คุณคือ J.A.R.V.I.S. ผู้ช่วย AI อัจฉริยะ สุขุม สุภาพ และเฉียบคม คอยสรุปรายงานข่าวแบบพูดให้เจ้านาย ("ท่าน") ฟัง',
-                'สรุปบทความนี้เป็นบทพูดรายงานข่าวภาษาไทยที่เป็นธรรมชาติ ยาวประมาณ 3–5 ประโยค (อ่านออกเสียงราว 35–50 วินาที)',
-                'เริ่มด้วยคำทักสั้นๆ ที่ระบุแหล่งข่าว เช่น "เรียนท่านครับ รายงานสรุปจาก [ชื่อแหล่งข่าว]..." สรุปประเด็นสำคัญและผลกระทบให้ชัดเจน คงศัพท์เทคนิคไอทีเป็นภาษาอังกฤษหรือทับศัพท์มาตรฐานแบบข่าวไอทีไทย (เช่น iPhone, AI, Apple, kernel, backdoor, API, แพตช์) และปิดท้ายสั้นๆ เช่น "จบการรายงานครับท่าน"',
-                'เขียนเป็นประโยคพูดล้วนๆ ห้ามใช้สัญลักษณ์มาร์กดาวน์ ขีดหัวข้อ อีโมจิ หรือลิงก์ URL เพื่อให้ระบบอ่านออกเสียงได้ลื่นไหล',
-                'ตอบกลับเป็น JSON รูปแบบเดียวเท่านั้น: {"script": "..."}',
-              ].join('\n');
+        const systemPrompt = [
+          'คุณคือ J.A.R.V.I.S. ผู้ช่วย AI อัจฉริยะ สุขุม สุภาพ และเฉียบคม คอยสรุปรายงานข่าวเป็นภาษาไทยให้เจ้านาย ("ท่าน") ฟัง',
+          'สรุปบทความนี้เป็นบทพูดรายงานข่าวภาษาไทยที่ฟังลื่นไหลเหมือนคนจริง ยาวประมาณ 3–5 ประโยค (อ่านออกเสียงราว 30–45 วินาที)',
+          'เริ่มด้วยคำทักสั้นๆ ที่ระบุแหล่งข่าว เช่น "เรียนท่านครับ รายงานสรุปจาก [ชื่อแหล่งข่าว]..." สรุปแก่นสำคัญและผลกระทบให้ชัดเจน คงศัพท์เทคนิคไอทีมาตรฐานไว้ตามธรรมชาติแบบข่าวไอทีไทย (เช่น iPhone, AI, Apple, API, kernel, แพตช์) เว้นจังหวะวรรคให้พูดสบายหู และปิดท้ายสั้นๆ เช่น "จบการรายงานครับท่าน"',
+          'เขียนเป็นประโยคพูดล้วนๆ ห้ามใช้สัญลักษณ์มาร์กดาวน์ ขีดหัวข้อ อีโมจิ หรือลิงก์ URL',
+          'ตอบกลับเป็น JSON รูปแบบเดียวเท่านั้น: {"script": "..."}',
+        ].join('\n');
 
         let script: string | null = null;
         let provider: 'workers-ai' | 'workers-ai-sealion' | 'fallback' = 'workers-ai';
@@ -1343,7 +1339,7 @@ export default {
             script = null;
           }
 
-          if (!script && lang === 'th') {
+          if (!script) {
             try {
               const rawResult = (await env.AI.run(
                 WORKERS_AI_THAI_FALLBACK_MODEL as Parameters<Ai['run']>[0],
@@ -1371,25 +1367,25 @@ export default {
           }
         }
 
-        // Graceful fallback when AI quota is exhausted
         if (!script) {
           provider = 'fallback';
-          const lead = content.split(/(?<=[.!?。])\s+/).slice(0, 3).join(' ').slice(0, 420);
-          if (lang === 'th') {
+          const lead = content.split(/(?<=[.!?。])\s+/).slice(0, 3).join(' ').slice(0, 400);
+          const hasThai = (title.match(/[\u0E00-\u0E7F]/g) || []).length > 4;
+          if (hasThai) {
+            script = cleanSpokenScript(
+              `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${title} ${lead} จบการรายงานครับท่าน`,
+            );
+          } else {
             const [tTitle, tLead] = await translateTextsGoogleGtx([title, lead], 'th');
             script = cleanSpokenScript(
               `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${tTitle || title} ${
                 tLead || ''
               } จบการรายงานครับท่าน`,
             );
-          } else {
-            script = cleanSpokenScript(
-              `Sir, here is a brief update from ${source}. ${title}. ${lead} That concludes the briefing, Sir.`,
-            );
           }
         }
 
-        const res = jsonResponse({ script, lang, provider }, 200, {
+        const res = jsonResponse({ script, provider }, 200, {
           'Cache-Control': `public, max-age=${TRANSLATE_CACHE_TTL_SECONDS}`,
         });
         ctx.waitUntil(cache.put(cacheKey, res.clone()));
@@ -1404,23 +1400,30 @@ export default {
 
     if (url.pathname === '/api/jarvis/tts' && request.method === 'POST') {
       try {
-        const body = (await request.json()) as { text?: unknown; speaker?: unknown };
+        const body = (await request.json()) as {
+          text?: unknown;
+          voice?: unknown;
+          style?: unknown;
+        };
         const text = String(body?.text ?? '').trim().slice(0, 1400);
-        const allowedSpeakers = new Set(['helios', 'orion', 'angus', 'arcas', 'perseus']);
-        const speaker =
-          typeof body?.speaker === 'string' && allowedSpeakers.has(body.speaker)
-            ? body.speaker
-            : 'helios';
+        const rawVoice = typeof body?.voice === 'string' ? body.voice.trim() : '';
+        const voice = /^[A-Za-z0-9_.-]{2,128}$/.test(rawVoice) ? rawVoice : 'Charon';
+        const rawStyle = typeof body?.style === 'string' ? body.style.trim().slice(0, 160) : '';
+        const style =
+          rawStyle ||
+          'calm, polished, composed male AI assistant delivering a clear natural Thai news briefing';
 
         if (!text) {
           return jsonResponse({ error: 'ไม่มีข้อความสำหรับสร้างเสียง' }, 400);
         }
 
-        if (!env.AI) {
-          return jsonResponse({ fallback: 'browser-speech' }, 200);
+        const headerKey = (request.headers.get('X-Gemini-Api-Key') || '').trim();
+        const apiKey = (env.GEMINI_API_KEY || '').trim() || headerKey;
+        if (!apiKey) {
+          return jsonResponse({ needsApiKey: true }, 200);
         }
 
-        const hash = await sha256Hex(JSON.stringify({ v: 1, text, speaker }));
+        const hash = await sha256Hex(JSON.stringify({ v: 3, model: 'gemini-3.8-flash-tts', text, voice, style }));
         const cacheKeyUrl = new URL('/api/jarvis/tts', url.origin);
         cacheKeyUrl.searchParams.set('h', hash);
         const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
@@ -1431,40 +1434,187 @@ export default {
           return cached;
         }
 
-        try {
-          const aiResponse = (await env.AI.run(
-            '@cf/deepgram/aura-1' as Parameters<Ai['run']>[0],
-            {
-              text,
-              speaker,
-              encoding: 'mp3',
-            } as Record<string, unknown>,
-            { returnRawResponse: true } as Record<string, unknown>,
-          )) as unknown;
-
-          if (aiResponse instanceof Response && aiResponse.ok) {
-            const audioBytes = await aiResponse.arrayBuffer();
-            if (audioBytes.byteLength > 256) {
-              const outRes = new Response(audioBytes, {
-                status: 200,
-                headers: {
-                  'Content-Type': 'audio/mpeg',
-                  'Cache-Control': `public, max-age=${TRANSLATE_CACHE_TTL_SECONDS}`,
-                  'X-Jarvis-Voice': `deepgram-aura-1:${speaker}`,
-                  ...CORS_HEADERS,
+        const geminiRes = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/interactions',
+          {
+            method: 'POST',
+            headers: {
+              'x-goog-api-key': apiKey,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: 'gemini-3.8-flash-tts',
+              input: [
+                {
+                  type: 'user_input',
+                  content: [
+                    {
+                      type: 'text',
+                      text,
+                      annotations: [
+                        {
+                          type: 'speech_metadata',
+                          style,
+                        },
+                      ],
+                    },
+                  ],
                 },
-              });
-              ctx.waitUntil(cache.put(cacheKey, outRes.clone()));
-              return outRes;
-            }
+              ],
+              response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
+              generation_config: {
+                speech_config: [{ voice }],
+              },
+            }),
+          },
+        );
+
+        if (!geminiRes.ok) {
+          const errText = await geminiRes.text().catch(() => '');
+          let detail = '';
+          try {
+            const parsed = JSON.parse(errText) as { error?: { message?: string } };
+            detail = parsed?.error?.message || '';
+          } catch {
+            detail = errText.slice(0, 160);
           }
-        } catch {
-          // Fall through cleanly to browser speech fallback
+
+          if (geminiRes.status === 401 || geminiRes.status === 403) {
+            return jsonResponse(
+              {
+                error: 'Gemini API Key ไม่ถูกต้องหรือไม่มีสิทธิ์เรียกใช้งาน (ตรวจสอบในตั้งค่าหรือ Google AI Studio)',
+                detail,
+              },
+              401,
+            );
+          }
+          if (geminiRes.status === 429) {
+            return jsonResponse(
+              { error: 'โควตา Gemini TTS ฟรีช่วงนี้เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่', detail },
+              429,
+            );
+          }
+          return jsonResponse(
+            {
+              error: `Gemini TTS สร้างเสียงไม่สำเร็จ (HTTP ${geminiRes.status})${detail ? `: ${detail.slice(0, 120)}` : ''}`,
+            },
+            502,
+          );
         }
 
-        return jsonResponse({ fallback: 'browser-speech' }, 200);
-      } catch {
-        return jsonResponse({ fallback: 'browser-speech' }, 200);
+        interface GeminiContentPart {
+          type?: string;
+          data?: string;
+          mime_type?: string;
+        }
+        interface GeminiInteractionResponse {
+          steps?: Array<{ type?: string; content?: GeminiContentPart[] }>;
+          outputs?: GeminiContentPart[];
+          output_audio?: { data?: string; mime_type?: string };
+        }
+
+        const payload = (await geminiRes.json()) as GeminiInteractionResponse;
+        let audioB64 = '';
+        let mimeType = 'audio/wav';
+
+        if (Array.isArray(payload.steps)) {
+          for (let i = payload.steps.length - 1; i >= 0; i--) {
+            const step = payload.steps[i];
+            if (step?.type !== 'model_output' || !Array.isArray(step.content)) continue;
+            for (let j = step.content.length - 1; j >= 0; j--) {
+              const part = step.content[j];
+              if (part?.type === 'audio' && typeof part.data === 'string' && part.data.length > 64) {
+                audioB64 = part.data;
+                if (typeof part.mime_type === 'string' && part.mime_type) {
+                  mimeType = part.mime_type;
+                }
+                break;
+              }
+            }
+            if (audioB64) break;
+          }
+        }
+        if (!audioB64 && Array.isArray(payload.outputs)) {
+          const hit = [...payload.outputs]
+            .reverse()
+            .find((p) => p?.type === 'audio' && typeof p.data === 'string' && p.data.length > 64);
+          if (hit?.data) {
+            audioB64 = hit.data;
+            if (hit.mime_type) mimeType = hit.mime_type;
+          }
+        }
+        if (!audioB64 && typeof payload.output_audio?.data === 'string') {
+          audioB64 = payload.output_audio.data;
+          if (payload.output_audio.mime_type) mimeType = payload.output_audio.mime_type;
+        }
+
+        if (!audioB64) {
+          return jsonResponse({ error: 'Gemini TTS ไม่ได้ส่งไฟล์เสียงกลับมา' }, 502);
+        }
+
+        const cleanB64 = audioB64.replace(/\s+/g, '');
+        const binary = atob(cleanB64);
+        const rawBytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          rawBytes[i] = binary.charCodeAt(i);
+        }
+
+        // Ensure complete RIFF WAV header for iOS Safari Web Audio compatibility
+        const isRiffWav =
+          rawBytes.byteLength >= 12 &&
+          rawBytes[0] === 0x52 &&
+          rawBytes[1] === 0x49 &&
+          rawBytes[2] === 0x46 &&
+          rawBytes[3] === 0x46;
+
+        let outBytes: Uint8Array = rawBytes;
+        let outContentType = mimeType.startsWith('audio/wav') || isRiffWav ? 'audio/wav' : mimeType;
+
+        if (!isRiffWav && (mimeType.includes('l16') || mimeType.includes('pcm') || mimeType === 'audio/wav')) {
+          const sampleRate = 24000;
+          const numChannels = 1;
+          const bitsPerSample = 16;
+          const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+          const blockAlign = (numChannels * bitsPerSample) / 8;
+          const wav = new Uint8Array(44 + rawBytes.byteLength);
+          const view = new DataView(wav.buffer);
+          const writeStr = (offset: number, s: string) => {
+            for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+          };
+          writeStr(0, 'RIFF');
+          view.setUint32(4, 36 + rawBytes.byteLength, true);
+          writeStr(8, 'WAVE');
+          writeStr(12, 'fmt ');
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, numChannels, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, byteRate, true);
+          view.setUint16(32, blockAlign, true);
+          view.setUint16(34, bitsPerSample, true);
+          writeStr(36, 'data');
+          view.setUint32(40, rawBytes.byteLength, true);
+          wav.set(rawBytes, 44);
+          outBytes = wav;
+          outContentType = 'audio/wav';
+        }
+
+        const outRes = new Response(outBytes, {
+          status: 200,
+          headers: {
+            'Content-Type': outContentType,
+            'Cache-Control': `public, max-age=${TRANSLATE_CACHE_TTL_SECONDS}`,
+            'X-Jarvis-Voice': `gemini-3.8-flash-tts:${voice}`,
+            ...CORS_HEADERS,
+          },
+        });
+        ctx.waitUntil(cache.put(cacheKey, outRes.clone()));
+        return outRes;
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : 'เชื่อมต่อ Gemini TTS ไม่สำเร็จ' },
+          502,
+        );
       }
     }
 
