@@ -32,6 +32,7 @@ import type {
 } from '../core/types';
 import type { ArticleTranslationController } from '../hooks/useArticleTranslation';
 import type { TranslatedHeadline } from '../hooks/useAutoTranslateHeadlines';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
@@ -111,12 +112,21 @@ export function NewspaperView({
   onOpenAddFeed,
   onRefresh,
 }: NewspaperViewProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const storySheetRef = useRef<HTMLDivElement>(null);
   const storyBodyRef = useRef<HTMLDivElement>(null);
   const storyScrollRef = useRef<HTMLDivElement>(null);
   const leftPageRef = useRef<HTMLElement>(null);
   const rightPageRef = useRef<HTMLDivElement>(null);
   const lastStoryIdRef = useRef<string | null>(null);
+
+  const pullRefresh = usePullToRefresh({
+    containerRef: rootRef,
+    scrollRef: leftPageRef,
+    enabled: !selectedArticle,
+    isRefreshing: isLoading,
+    onRefresh,
+  });
 
   const folders = useMemo(
     () => Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป'))),
@@ -592,11 +602,38 @@ export function NewspaperView({
 
   return (
     <div
+      ref={rootRef}
       className="newspaper-root"
       data-compact={isCompact}
       data-hinge={hasHinge}
       data-photo={readerSettings.photoStyle}
     >
+      {pullRefresh.isPulling && (
+        <div
+          className="pull-refresh-pill"
+          data-ready={pullRefresh.ready}
+          role="status"
+          style={{
+            transform: `translate3d(-50%, ${Math.max(0, pullRefresh.pullPx - 36)}px, 0)`,
+          }}
+        >
+          {pullRefresh.ready ? (
+            <>
+              <RefreshCw size={14} aria-hidden="true" />
+              {smartFilter === 'unread'
+                ? 'ปล่อยเพื่อรีเฟรชและเอาข่าวที่อ่านแล้วออก'
+                : 'ปล่อยเพื่อรีเฟรชฉบับล่าสุด'}
+            </>
+          ) : (
+            <>
+              <ArrowDown size={14} aria-hidden="true" />
+              {smartFilter === 'unread'
+                ? 'ดึงลงเพื่อรีเฟรชและเอาข่าวที่อ่านแล้วออก'
+                : 'ดึงลงเพื่อรีเฟรชฉบับล่าสุด'}
+            </>
+          )}
+        </div>
+      )}
       {/* Classic Broadsheet Masthead */}
       <header className="paper-masthead" data-side-rail={hasSideRail}>
         {hasSideRail ? (
@@ -859,7 +896,17 @@ export function NewspaperView({
       ) : (
         /* Persistent Spread Container: keeps Front Page & Page 2 mounted underneath pushed story sheets */
         <div className="paper-spread-stage">
-          <div className="paper-spread">
+          <div
+            className="paper-spread"
+            style={
+              pullRefresh.isPulling
+                ? {
+                    transform: `translate3d(0, ${pullRefresh.pullPx}px, 0)`,
+                    transition: 'none',
+                  }
+                : undefined
+            }
+          >
             {/* LEFT PAGE (Page 1 — Lead Front Page) */}
             <section
               className="paper-page paper-page-left"

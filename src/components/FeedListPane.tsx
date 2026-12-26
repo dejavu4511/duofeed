@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import {
+  ArrowDown,
   Bookmark,
   CheckCheck,
   Columns2,
@@ -17,6 +18,7 @@ import {
 import { formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, DuoEnvironment, FeedDensity, SmartFilter } from '../core/types';
 import type { TranslatedHeadline } from '../hooks/useAutoTranslateHeadlines';
+import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 
 interface FeedListPaneProps {
@@ -84,6 +86,7 @@ export function FeedListPane({
   onMarkAllRead,
   onSelectArticle,
 }: FeedListPaneProps) {
+  const paneRef = useRef<HTMLElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
 
   useScrollMarkRead({
@@ -92,6 +95,14 @@ export function FeedListPane({
     readIds,
     onMarkRead: onMarkReadBatch,
     resetKey: scrollResetKey,
+  });
+
+  const pullRefresh = usePullToRefresh({
+    containerRef: paneRef,
+    scrollRef: listScrollRef,
+    enabled: true,
+    isRefreshing: isLoading,
+    onRefresh,
   });
 
   const unreadInList = articles.reduce(
@@ -122,7 +133,33 @@ export function FeedListPane({
   ) : null;
 
   return (
-    <section className="feed-pane" aria-label="รายการข่าว">
+    <section className="feed-pane" ref={paneRef} aria-label="รายการข่าว">
+      {pullRefresh.isPulling && (
+        <div
+          className="pull-refresh-pill"
+          data-ready={pullRefresh.ready}
+          role="status"
+          style={{
+            transform: `translate3d(-50%, ${Math.max(0, pullRefresh.pullPx - 36)}px, 0)`,
+          }}
+        >
+          {pullRefresh.ready ? (
+            <>
+              <RefreshCw size={14} aria-hidden="true" />
+              {smartFilter === 'unread'
+                ? 'ปล่อยเพื่อรีเฟรชและเอาข่าวที่อ่านแล้วออก'
+                : 'ปล่อยเพื่อรีเฟรชข่าวล่าสุด'}
+            </>
+          ) : (
+            <>
+              <ArrowDown size={14} aria-hidden="true" />
+              {smartFilter === 'unread'
+                ? 'ดึงลงเพื่อรีเฟรชและเอาข่าวที่อ่านแล้วออก'
+                : 'ดึงลงเพื่อรีเฟรชข่าวล่าสุด'}
+            </>
+          )}
+        </div>
+      )}
       <header className="feed-topbar">
         <div className="feed-topbar-row">
           <div className="feed-heading-group">
@@ -305,7 +342,19 @@ export function FeedListPane({
         </div>
       )}
 
-      <div className="feed-list-scroll" role="list" ref={listScrollRef}>
+      <div
+        className="feed-list-scroll"
+        role="list"
+        ref={listScrollRef}
+        style={
+          pullRefresh.isPulling
+            ? {
+                transform: `translate3d(0, ${pullRefresh.pullPx}px, 0)`,
+                transition: 'none',
+              }
+            : undefined
+        }
+      >
         {isLoading && articles.length === 0 ? (
           <div className="reader-empty">
             <RefreshCw size={24} className="spin" aria-hidden="true" />
