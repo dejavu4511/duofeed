@@ -40,6 +40,7 @@ export const storage: StorageAdapter = {
 export const STORAGE_KEYS = {
   FEEDS: 'duofeed:feeds:v2',
   DELETED_FEEDS: 'duofeed:deleted-feeds:v1',
+  FOLDER_ORDER: 'duofeed:folder-order:v1',
   READ_IDS: 'duofeed:read-ids:v1',
   SAVED_IDS: 'duofeed:saved-ids:v1',
   READER_SETTINGS: 'duofeed:reader-settings:v1',
@@ -80,4 +81,31 @@ export function loadReaderSettings(): ReaderSettings {
 export function loadStoredFeeds(starter: FeedSource[]): FeedSource[] {
   const stored = storage.get<FeedSource[] | null>(STORAGE_KEYS.FEEDS, null);
   return stored && stored.length > 0 ? stored : starter;
+}
+
+export function sortFoldersByOrder(feeds: FeedSource[], folderOrder: string[]): string[] {
+  const unique = Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป')));
+  if (folderOrder.length === 0) return unique;
+  const rank = new Map<string, number>();
+  folderOrder.forEach((name, idx) => rank.set(name, idx));
+  return unique.sort((a, b) => {
+    const ra = rank.has(a) ? rank.get(a)! : Number.MAX_SAFE_INTEGER;
+    const rb = rank.has(b) ? rank.get(b)! : Number.MAX_SAFE_INTEGER;
+    if (ra !== rb) return ra - rb;
+    return 0;
+  });
+}
+
+export function moveFolderInOrder(
+  orderedFolders: string[],
+  folder: string,
+  direction: 'up' | 'down',
+): string[] {
+  const idx = orderedFolders.indexOf(folder);
+  if (idx === -1) return orderedFolders;
+  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= orderedFolders.length) return orderedFolders;
+  const next = [...orderedFolders];
+  [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+  return next;
 }

@@ -40,6 +40,7 @@ import type { ActiveSelection } from './SidebarContent';
 
 interface NewspaperViewProps {
   feeds: FeedSource[];
+  orderedFolders: string[];
   articles: Article[];
   selection: ActiveSelection;
   smartFilter: SmartFilter;
@@ -84,6 +85,7 @@ function formatThaiNewspaperDate(): string {
 
 export function NewspaperView({
   feeds,
+  orderedFolders,
   articles,
   selection,
   smartFilter,
@@ -129,8 +131,11 @@ export function NewspaperView({
   });
 
   const folders = useMemo(
-    () => Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป'))),
-    [feeds],
+    () =>
+      orderedFolders.length > 0
+        ? orderedFolders
+        : Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป'))),
+    [feeds, orderedFolders],
   );
 
   const dateLine = useMemo(() => formatThaiNewspaperDate(), []);

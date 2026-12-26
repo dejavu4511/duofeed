@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import {
   AlertCircle,
+  ArrowUpDown,
   Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
   FolderOpen,
   Inbox,
   Newspaper,
@@ -23,6 +27,7 @@ export type ActiveSelection =
 
 interface SidebarContentProps {
   feeds: FeedSource[];
+  orderedFolders: string[];
   selection: ActiveSelection;
   onSelect: (sel: ActiveSelection) => void;
   totalUnread: number;
@@ -33,6 +38,7 @@ interface SidebarContentProps {
   restorableCount: number;
   onRetryFailed: () => void;
   onRestoreFeeds: () => void;
+  onMoveFolder: (folder: string, direction: 'up' | 'down') => void;
   onOpenAddFeed: () => void;
   onOpenSettings: () => void;
   onRemoveFeed: (feedId: string) => void;
@@ -42,6 +48,7 @@ interface SidebarContentProps {
 
 export function SidebarContent({
   feeds,
+  orderedFolders,
   selection,
   onSelect,
   totalUnread,
@@ -52,6 +59,7 @@ export function SidebarContent({
   restorableCount,
   onRetryFailed,
   onRestoreFeeds,
+  onMoveFolder,
   onOpenAddFeed,
   onOpenSettings,
   onRemoveFeed,
@@ -59,7 +67,8 @@ export function SidebarContent({
   idPrefix = '',
 }: SidebarContentProps) {
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
-  const folders = Array.from(new Set(feeds.map((f) => f.folder || 'ทั่วไป')));
+  const [isReorderingFolders, setIsReorderingFolders] = useState(false);
+  const folders = orderedFolders;
   const failedCount = feeds.filter((f) => Boolean(failedFeeds[f.id])).length;
 
   const handleSelect = (next: ActiveSelection) => {
@@ -196,11 +205,74 @@ export function SidebarContent({
           </div>
         )}
 
-        {folders.map((folder) => {
+        {folders.length > 0 && (
+          <div className="sidebar-groups-header">
+            <span className="nav-section-title" style={{ padding: 0 }}>
+              กลุ่มข่าว ({folders.length})
+            </span>
+            {folders.length > 1 && (
+              <button
+                type="button"
+                className="sidebar-reorder-toggle"
+                id={`${idPrefix}btn-toggle-folder-order`}
+                aria-pressed={isReorderingFolders}
+                onClick={() => {
+                  setOpenSwipeId(null);
+                  setIsReorderingFolders((v) => !v);
+                }}
+              >
+                {isReorderingFolders ? (
+                  <>
+                    <Check size={12} aria-hidden="true" />
+                    เสร็จสิ้น
+                  </>
+                ) : (
+                  <>
+                    <ArrowUpDown size={12} aria-hidden="true" />
+                    เรียงลำดับ
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+
+        {folders.map((folder, index) => {
           const folderFeeds = feeds.filter((f) => (f.folder || 'ทั่วไป') === folder);
           const folderUnread = unreadByFolder[folder] || 0;
           const isFolderSelected =
             selection.kind === 'folder' && selection.folder === folder;
+
+          if (isReorderingFolders) {
+            return (
+              <div className="sidebar-reorder-row" key={folder}>
+                <span className="sidebar-reorder-main">
+                  <span className="sidebar-reorder-index">{index + 1}</span>
+                  <span className="nav-item-label">{folder}</span>
+                </span>
+                <span className="folder-order-actions">
+                  <button
+                    type="button"
+                    className="folder-move-btn"
+                    aria-label={`เลื่อนกลุ่ม ${folder} ขึ้น`}
+                    disabled={index === 0}
+                    onClick={() => onMoveFolder(folder, 'up')}
+                  >
+                    <ChevronUp size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="folder-move-btn"
+                    aria-label={`เลื่อนกลุ่ม ${folder} ลง`}
+                    disabled={index === folders.length - 1}
+                    onClick={() => onMoveFolder(folder, 'down')}
+                  >
+                    <ChevronDown size={15} aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+            );
+          }
 
           return (
             <div className="nav-section" key={folder}>

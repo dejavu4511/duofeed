@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, FolderSync, Plus, Sparkles, Upload, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FolderSync,
+  Plus,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
 import {
   DISCOVER_CATALOG,
   type DiscoverFeedItem,
@@ -13,9 +23,11 @@ import type { FeedSource } from '../core/types';
 interface FeedManagerDialogProps {
   open: boolean;
   feeds: FeedSource[];
+  orderedFolders: string[];
   onClose: () => void;
   onAddFeeds: (newFeeds: FeedSource[]) => void;
   onReplaceFeeds: (updatedFeeds: FeedSource[]) => void;
+  onMoveFolder: (folder: string, direction: 'up' | 'down') => void;
 }
 
 type ManagerTab = 'discover' | 'add' | 'organize' | 'opml';
@@ -23,9 +35,11 @@ type ManagerTab = 'discover' | 'add' | 'organize' | 'opml';
 export function FeedManagerDialog({
   open,
   feeds,
+  orderedFolders,
   onClose,
   onAddFeeds,
   onReplaceFeeds,
+  onMoveFolder,
 }: FeedManagerDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -49,11 +63,12 @@ export function FeedManagerDialog({
     () =>
       Array.from(
         new Set([
+          ...orderedFolders,
           ...RECOMMENDED_FOLDERS,
           ...feeds.map((f) => f.folder).filter(Boolean),
         ]),
       ),
-    [feeds],
+    [feeds, orderedFolders],
   );
 
   const filteredDiscover = useMemo(
@@ -457,6 +472,46 @@ export function FeedManagerDialog({
 
         {tab === 'organize' && (
           <>
+            {orderedFolders.length > 1 && (
+              <div className="folder-order-panel">
+                <div className="discover-title">จัดลำดับกลุ่มข่าว (แถบข้าง & แท็บหนังสือพิมพ์)</div>
+                <div className="folder-order-list">
+                  {orderedFolders.map((folder, index) => {
+                    const count = feeds.filter((f) => (f.folder || 'ทั่วไป') === folder).length;
+                    return (
+                      <div className="folder-order-row" key={folder}>
+                        <span className="folder-order-info">
+                          <span className="sidebar-reorder-index">{index + 1}</span>
+                          <span className="folder-order-name">{folder}</span>
+                          <span className="folder-order-count">({count})</span>
+                        </span>
+                        <span className="folder-order-actions">
+                          <button
+                            type="button"
+                            className="folder-move-btn"
+                            aria-label={`เลื่อนกลุ่ม ${folder} ขึ้น`}
+                            disabled={index === 0}
+                            onClick={() => onMoveFolder(folder, 'up')}
+                          >
+                            <ChevronUp size={15} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="folder-move-btn"
+                            aria-label={`เลื่อนกลุ่ม ${folder} ลง`}
+                            disabled={index === orderedFolders.length - 1}
+                            onClick={() => onMoveFolder(folder, 'down')}
+                          >
+                            <ChevronDown size={15} aria-hidden="true" />
+                          </button>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="discover-item" style={{ background: 'var(--bg-surface-muted)' }}>
               <div>
                 <div className="discover-title">จัดกลุ่มฟีดปัจจุบันใหม่อัตโนมัติ</div>

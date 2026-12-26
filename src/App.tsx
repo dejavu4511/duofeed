@@ -11,6 +11,8 @@ import { fetchFeedsBatch } from './core/feedClient';
 import {
   loadReaderSettings,
   loadStoredFeeds,
+  moveFolderInOrder,
+  sortFoldersByOrder,
   STORAGE_KEYS,
   storage,
 } from './core/storage';
@@ -27,6 +29,9 @@ export function App() {
   const [feeds, setFeeds] = useState<FeedSource[]>(() => loadStoredFeeds(STARTER_FEEDS));
   const [deletedFeeds, setDeletedFeeds] = useState<FeedSource[]>(() =>
     storage.get<FeedSource[]>(STORAGE_KEYS.DELETED_FEEDS, []),
+  );
+  const [folderOrder, setFolderOrder] = useState<string[]>(() =>
+    storage.get<string[]>(STORAGE_KEYS.FOLDER_ORDER, []),
   );
   const [undoFeed, setUndoFeed] = useState<FeedSource | null>(null);
   const [articles, setArticles] = useState<Article[]>(() =>
@@ -70,6 +75,24 @@ export function App() {
   useEffect(() => {
     storage.set(STORAGE_KEYS.DELETED_FEEDS, deletedFeeds);
   }, [deletedFeeds]);
+
+  useEffect(() => {
+    storage.set(STORAGE_KEYS.FOLDER_ORDER, folderOrder);
+  }, [folderOrder]);
+
+  const orderedFolders = useMemo(
+    () => sortFoldersByOrder(feeds, folderOrder),
+    [feeds, folderOrder],
+  );
+
+  const handleMoveFolder = useCallback(
+    (folder: string, direction: 'up' | 'down') => {
+      setFolderOrder((prev) =>
+        moveFolderInOrder(sortFoldersByOrder(feeds, prev), folder, direction),
+      );
+    },
+    [feeds],
+  );
 
   useEffect(() => {
     storage.set(STORAGE_KEYS.READ_IDS, Array.from(readIds));
@@ -198,6 +221,7 @@ export function App() {
     const dialog = drawerRef.current;
     if (!dialog) return;
     const onPointerClick = (e: MouseEvent) => {
+      if (e.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
       if (e.clientX > rect.right || e.clientX < rect.left) {
         dialog.close();
@@ -624,6 +648,7 @@ export function App() {
       <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
         <SidebarContent
           feeds={feeds}
+          orderedFolders={orderedFolders}
           selection={selection}
           onSelect={handleSelectSidebar}
           totalUnread={totalUnread}
@@ -634,6 +659,7 @@ export function App() {
           restorableCount={restorableFeeds.length}
           onRetryFailed={() => void loadAllFeeds(feeds, true)}
           onRestoreFeeds={handleRestoreFeeds}
+          onMoveFolder={handleMoveFolder}
           onOpenAddFeed={() => setIsAddFeedOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onRemoveFeed={handleRemoveFeed}
@@ -651,6 +677,7 @@ export function App() {
         {isNewspaperLayout ? (
           <NewspaperView
             feeds={feeds}
+            orderedFolders={orderedFolders}
             articles={filteredArticles}
             selection={selection}
             smartFilter={smartFilter}
@@ -915,6 +942,7 @@ export function App() {
         >
           <SidebarContent
             feeds={feeds}
+            orderedFolders={orderedFolders}
             selection={selection}
             onSelect={handleSelectSidebar}
             totalUnread={totalUnread}
@@ -925,6 +953,7 @@ export function App() {
             restorableCount={restorableFeeds.length}
             onRetryFailed={() => void loadAllFeeds(feeds, true)}
             onRestoreFeeds={handleRestoreFeeds}
+            onMoveFolder={handleMoveFolder}
             onOpenAddFeed={() => setIsAddFeedOpen(true)}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onRemoveFeed={handleRemoveFeed}
@@ -951,9 +980,11 @@ export function App() {
       <FeedManagerDialog
         open={isAddFeedOpen}
         feeds={feeds}
+        orderedFolders={orderedFolders}
         onClose={() => setIsAddFeedOpen(false)}
         onAddFeeds={handleAddFeeds}
         onReplaceFeeds={handleReplaceFeeds}
+        onMoveFolder={handleMoveFolder}
       />
 
       <SettingsDialog

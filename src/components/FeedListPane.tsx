@@ -1,9 +1,8 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowDown,
   Bookmark,
   CheckCheck,
-  Columns2,
   Eye,
   EyeOff,
   Languages,
@@ -13,7 +12,7 @@ import {
   RefreshCw,
   Rows3,
   Search,
-  Smartphone,
+  X,
 } from 'lucide-react';
 import { formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, DuoEnvironment, FeedDensity, SmartFilter } from '../core/types';
@@ -88,6 +87,11 @@ export function FeedListPane({
 }: FeedListPaneProps) {
   const paneRef = useRef<HTMLElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const isCompact = duoEnv.mode === 'compact';
+  const showSearchBox = !isCompact || searchOpen || searchQuery.trim().length > 0;
 
   useScrollMarkRead({
     containerRef: listScrollRef,
@@ -110,14 +114,13 @@ export function FeedListPane({
     0,
   );
 
-  const duoBadgeLabel =
-    duoEnv.mode === 'compact'
-      ? 'จอนอก / คอลัมน์เดียว'
-      : duoEnv.horizontalSegments >= 2
-        ? 'Duo กางจอ · หลบรอยพับ'
-        : duoEnv.mode === 'dual-pane'
-          ? 'Duo 2 คอลัมน์'
-          : null;
+  const inlineMetaText = isLoading
+    ? 'กำลังอัปเดต...'
+    : isTranslatingHeadlines
+      ? 'กำลังแปล...'
+      : lastUpdatedAt
+        ? formatRelativeTimeThai(lastUpdatedAt)
+        : null;
 
   const menuButton = showMenuButton ? (
     <button
@@ -132,8 +135,23 @@ export function FeedListPane({
     </button>
   ) : null;
 
+  const handleToggleCompactSearch = () => {
+    if (showSearchBox) {
+      onSearchChange('');
+      setSearchOpen(false);
+    } else {
+      setSearchOpen(true);
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+  };
+
   return (
-    <section className="feed-pane" ref={paneRef} aria-label="รายการข่าว">
+    <section
+      className="feed-pane"
+      ref={paneRef}
+      data-compact={isCompact}
+      aria-label="รายการข่าว"
+    >
       {pullRefresh.isPulling && (
         <div
           className="pull-refresh-pill"
@@ -165,12 +183,62 @@ export function FeedListPane({
           <div className="feed-heading-group">
             {!hasSideRail && menuSide === 'left' && menuButton}
             <h1 className="feed-heading">{heading}</h1>
+            {isCompact && inlineMetaText && (
+              <span className="feed-inline-meta">· {inlineMetaText}</span>
+            )}
           </div>
 
           {hasSideRail ? (
-            unreadInList > 0 && <span className="nav-count">{unreadInList}</span>
+            <div className="feed-compact-actions">
+              <button
+                type="button"
+                className="icon-btn feed-mini-icon-btn"
+                id="btn-toggle-translate-headlines"
+                aria-label={
+                  autoTranslateHeadlines
+                    ? 'ปิดการแปลพาดหัวข่าวต่างประเทศอัตโนมัติ'
+                    : 'เปิดการแปลพาดหัวข่าวต่างประเทศอัตโนมัติ'
+                }
+                aria-pressed={autoTranslateHeadlines}
+                title={autoTranslateHeadlines ? 'แปลพาดหัวไทย (เปิด)' : 'แปลพาดหัวไทย (ปิด)'}
+                onClick={onToggleAutoTranslateHeadlines}
+              >
+                <Languages size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn feed-mini-icon-btn"
+                id="btn-toggle-compact-search"
+                aria-label={showSearchBox ? 'ปิดช่องค้นหา' : 'ค้นหาข่าว'}
+                aria-pressed={showSearchBox}
+                onClick={handleToggleCompactSearch}
+              >
+                {showSearchBox ? (
+                  <X size={15} aria-hidden="true" />
+                ) : (
+                  <Search size={15} aria-hidden="true" />
+                )}
+              </button>
+              {unreadInList > 0 && <span className="nav-count">{unreadInList}</span>}
+            </div>
           ) : (
             <div className="toolbar-actions">
+            {isCompact && (
+              <button
+                type="button"
+                className="icon-btn"
+                id="btn-toggle-compact-search"
+                aria-label={showSearchBox ? 'ปิดช่องค้นหา' : 'ค้นหาข่าว'}
+                aria-pressed={showSearchBox}
+                onClick={handleToggleCompactSearch}
+              >
+                {showSearchBox ? (
+                  <X size={17} aria-hidden="true" />
+                ) : (
+                  <Search size={17} aria-hidden="true" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
@@ -265,20 +333,23 @@ export function FeedListPane({
           )}
         </div>
 
-        <div className="search-filter-row">
-          <div className="search-box">
-            <Search size={15} className="search-box-icon" aria-hidden="true" />
-            <input
-              type="search"
-              className="search-input"
-              id="input-search-articles"
-              placeholder="ค้นหาหัวข้อข่าวหรือแหล่งข่าว..."
-              aria-label="ค้นหาข่าว"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-            />
+        {showSearchBox && (
+          <div className="search-filter-row">
+            <div className="search-box">
+              <Search size={15} className="search-box-icon" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="search"
+                className="search-input"
+                id="input-search-articles"
+                placeholder="ค้นหาหัวข้อข่าวหรือแหล่งข่าว..."
+                aria-label="ค้นหาข่าว"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="filter-tabs" role="group" aria-label="ตัวกรองข่าว">
           <button
@@ -308,37 +379,19 @@ export function FeedListPane({
         </div>
       </header>
 
-      {(lastUpdatedAt || duoBadgeLabel || autoMarkReadOnScroll) && (
+      {!isCompact && (lastUpdatedAt || isLoading || isTranslatingHeadlines) && (
         <div className="feed-status-banner">
           <span>
             {isLoading
               ? 'กำลังอัปเดตข่าวล่าสุด...'
               : `${articles.length} บทความ${lastUpdatedAt ? ` · ${formatRelativeTimeThai(lastUpdatedAt)}` : ''}`}
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {autoTranslateHeadlines && (
-              <span className="scroll-read-pill" title="แปลพาดหัวข่าวต่างประเทศเป็นภาษาไทยอัตโนมัติ">
-                <Languages size={11} aria-hidden="true" />
-                {isTranslatingHeadlines ? 'กำลังแปลพาดหัว...' : 'แปลไทย'}
-              </span>
-            )}
-            {autoMarkReadOnScroll && (
-              <span className="scroll-read-pill" title="เลื่อนผ่านข่าวเพื่อเก็บสถานะอ่านแล้วอัตโนมัติ">
-                <Eye size={11} aria-hidden="true" />
-                เลื่อนผ่าน = อ่านแล้ว
-              </span>
-            )}
-            {duoBadgeLabel && (
-              <span className="duo-status-tag" title="โหมดเลย์เอาต์ปัจจุบัน">
-                {duoEnv.mode === 'compact' ? (
-                  <Smartphone size={12} aria-hidden="true" />
-                ) : (
-                  <Columns2 size={12} aria-hidden="true" />
-                )}
-                {duoBadgeLabel}
-              </span>
-            )}
-          </div>
+          {autoTranslateHeadlines && isTranslatingHeadlines && (
+            <span className="scroll-read-pill">
+              <Languages size={11} aria-hidden="true" />
+              กำลังแปลพาดหัว...
+            </span>
+          )}
         </div>
       )}
 
