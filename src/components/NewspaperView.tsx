@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
+  AudioLines,
   Bookmark,
   Check,
   CheckCheck,
@@ -32,10 +33,12 @@ import type {
 } from '../core/types';
 import type { ArticleTranslationController } from '../hooks/useArticleTranslation';
 import type { TranslatedHeadline } from '../hooks/useAutoTranslateHeadlines';
+import type { JarvisBriefingController } from '../hooks/useJarvisBriefing';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { useScrollMarkRead } from '../hooks/useScrollMarkRead';
 import { safeRenderArticleHtml } from '../utils/sanitize';
+import { JarvisBriefingBar } from './JarvisBriefingBar';
 import type { ActiveSelection } from './SidebarContent';
 
 interface NewspaperViewProps {
@@ -60,6 +63,7 @@ interface NewspaperViewProps {
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
   translatedHeadlines: Record<string, TranslatedHeadline>;
   storyTranslation: ArticleTranslationController;
+  jarvis: JarvisBriefingController;
   duoEnv: DuoEnvironment;
   menuSide: 'left' | 'right';
   hasSideRail: boolean;
@@ -105,6 +109,7 @@ export function NewspaperView({
   onUpdateSettings,
   translatedHeadlines,
   storyTranslation,
+  jarvis,
   duoEnv,
   menuSide,
   hasSideRail,
@@ -442,6 +447,18 @@ export function NewspaperView({
                 </div>
               )}
 
+              <button
+                type="button"
+                id="btn-paper-jarvis"
+                className="jarvis-trigger-btn"
+                aria-pressed={jarvis.isOpen}
+                title="ให้ J.A.R.V.I.S. สรุปและอ่านข่าวให้ฟัง"
+                onClick={() => (jarvis.isOpen ? jarvis.togglePlayPause() : jarvis.startBriefing())}
+              >
+                <AudioLines size={14} aria-hidden="true" />
+                JARVIS
+              </button>
+
               <div className="font-size-stepper" role="group" aria-label="ปรับขนาดตัวอักษร">
                 <button
                   type="button"
@@ -529,6 +546,8 @@ export function NewspaperView({
             <span aria-hidden="true">·</span>
             <span>อ่าน ~{readMins} นาที</span>
           </div>
+
+          <JarvisBriefingBar jarvis={jarvis} />
 
           {storyTranslation.hasPartialCachedView && storyTranslation.remainingBlocks > 0 && (
             <div className="cached-translation-card" role="region" aria-label="ส่วนที่แปลภาษาไทยไว้แล้ว">

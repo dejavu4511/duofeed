@@ -716,6 +716,74 @@ app.post('/api/translate', async (req, res) => {
   }
 });
 
+app.post('/api/jarvis/brief', async (req, res) => {
+  const title = String(req.body?.title ?? '').trim().slice(0, 300);
+  const content = String(req.body?.content ?? '').trim().slice(0, 4000);
+  const source = String(req.body?.source ?? 'DuoFeed').trim().slice(0, 80) || 'DuoFeed';
+  const lang = req.body?.lang === 'en' ? 'en' : 'th';
+
+  if (!title && !content) {
+    res.status(400).json({ error: 'ไม่มีเนื้อหาสำหรับสรุปเสียง' });
+    return;
+  }
+
+  const clean = (s) =>
+    s
+      .replace(/[*_#`~>]/g, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200);
+
+  const lead = content
+    .split(/(?<=[.!?。])\s+/)
+    .slice(0, 3)
+    .join(' ')
+    .slice(0, 420);
+
+  try {
+    let script;
+    if (lang === 'th') {
+      const hasThai = (title.match(/[\u0E00-\u0E7F]/g) || []).length > 4;
+      if (hasThai) {
+        script = clean(
+          `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${title} ${lead} จบการรายงานครับท่าน`,
+        );
+      } else {
+        const [tTitle, tLead] = await translateTextsGoogleGtx([title, lead], 'th');
+        script = clean(
+          `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${tTitle || title} ${
+            tLead || ''
+          } จบการรายงานครับท่าน`,
+        );
+      }
+    } else {
+      const hasThai = (title.match(/[\u0E00-\u0E7F]/g) || []).length > 4;
+      if (hasThai) {
+        const [eTitle, eLead] = await translateTextsGoogleGtx([title, lead], 'en');
+        script = clean(
+          `Sir, here is a brief update from ${source}. ${eTitle || title}. ${
+            eLead || ''
+          } That concludes the briefing, Sir.`,
+        );
+      } else {
+        script = clean(
+          `Sir, here is a brief update from ${source}. ${title}. ${lead} That concludes the briefing, Sir.`,
+        );
+      }
+    }
+    res.json({ script, lang, provider: 'fallback' });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'ไม่สามารถสร้างบทสรุปเสียงได้',
+    });
+  }
+});
+
+app.post('/api/jarvis/tts', (_req, res) => {
+  res.json({ fallback: 'browser-speech' });
+});
+
 if (process.env.NODE_ENV === 'production') {
   const distPath = path.resolve(__dirname, '..', 'dist');
   app.use(express.static(distPath));

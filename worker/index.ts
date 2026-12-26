@@ -1215,6 +1215,259 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/jarvis/brief' && request.method === 'POST') {
+      try {
+        const body = (await request.json()) as {
+          title?: unknown;
+          content?: unknown;
+          source?: unknown;
+          lang?: unknown;
+        };
+        const title = String(body?.title ?? '').trim().slice(0, 300);
+        const content = String(body?.content ?? '').trim().slice(0, 4000);
+        const source = String(body?.source ?? 'DuoFeed').trim().slice(0, 80) || 'DuoFeed';
+        const lang: 'th' | 'en' = body?.lang === 'en' ? 'en' : 'th';
+
+        if (!title && !content) {
+          return jsonResponse({ error: 'ไม่มีเนื้อหาสำหรับสรุปเสียง' }, 400);
+        }
+
+        const hash = await sha256Hex(
+          JSON.stringify({ v: 1, title, content: content.slice(0, 1800), source, lang }),
+        );
+        const cacheKeyUrl = new URL('/api/jarvis/brief', url.origin);
+        cacheKeyUrl.searchParams.set('h', hash);
+        const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+        const cache = caches.default;
+
+        const cached = await cache.match(cacheKey);
+        if (cached) {
+          return cached;
+        }
+
+        const extractScriptFromRaw = (raw: string): string | null => {
+          const cleaned = stripThinkingBlocks(raw)
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+          try {
+            const parsed = JSON.parse(cleaned) as { script?: unknown };
+            if (typeof parsed?.script === 'string' && parsed.script.trim().length > 20) {
+              return parsed.script.trim();
+            }
+          } catch {
+            const start = cleaned.indexOf('{');
+            const end = cleaned.lastIndexOf('}');
+            if (start >= 0 && end > start) {
+              try {
+                const parsed = JSON.parse(cleaned.slice(start, end + 1)) as { script?: unknown };
+                if (typeof parsed?.script === 'string' && parsed.script.trim().length > 20) {
+                  return parsed.script.trim();
+                }
+              } catch {
+                // Fall through
+              }
+            }
+          }
+          // Accept plain text if clean and not raw JSON garbage
+          if (cleaned.length > 25 && !cleaned.startsWith('{') && !cleaned.startsWith('[')) {
+            return cleaned;
+          }
+          return null;
+        };
+
+        const cleanSpokenScript = (raw: string): string =>
+          raw
+            .replace(/[*_#`~>]/g, '')
+            .replace(/https?:\/\/\S+/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 1300);
+
+        const systemPrompt =
+          lang === 'en'
+            ? [
+                'You are J.A.R.V.I.S., a calm, refined British gentleman AI assistant delivering a crisp spoken news briefing to your user ("Sir").',
+                'Rewrite the article into a natural spoken briefing of 75 to 120 words (35–50 seconds spoken).',
+                'Start with a brief polished greeting mentioning the source (e.g., "Sir, a brief update from MacRumors." or "Good day, Sir. Here is the latest from TechCrunch."), highlight the key takeaway and why it matters with understated poise, and close cleanly (e.g., "That concludes the briefing, Sir.").',
+                'Use plain natural spoken sentences ONLY — strictly NO markdown, NO bullet points, NO hashtags, NO emojis, NO URLs.',
+                'Return ONLY valid JSON: {"script": "..."}',
+              ].join('\n')
+            : [
+                'คุณคือ J.A.R.V.I.S. ผู้ช่วย AI อัจฉริยะ สุขุม สุภาพ และเฉียบคม คอยสรุปรายงานข่าวแบบพูดให้เจ้านาย ("ท่าน") ฟัง',
+                'สรุปบทความนี้เป็นบทพูดรายงานข่าวภาษาไทยที่เป็นธรรมชาติ ยาวประมาณ 3–5 ประโยค (อ่านออกเสียงราว 35–50 วินาที)',
+                'เริ่มด้วยคำทักสั้นๆ ที่ระบุแหล่งข่าว เช่น "เรียนท่านครับ รายงานสรุปจาก [ชื่อแหล่งข่าว]..." สรุปประเด็นสำคัญและผลกระทบให้ชัดเจน คงศัพท์เทคนิคไอทีเป็นภาษาอังกฤษหรือทับศัพท์มาตรฐานแบบข่าวไอทีไทย (เช่น iPhone, AI, Apple, kernel, backdoor, API, แพตช์) และปิดท้ายสั้นๆ เช่น "จบการรายงานครับท่าน"',
+                'เขียนเป็นประโยคพูดล้วนๆ ห้ามใช้สัญลักษณ์มาร์กดาวน์ ขีดหัวข้อ อีโมจิ หรือลิงก์ URL เพื่อให้ระบบอ่านออกเสียงได้ลื่นไหล',
+                'ตอบกลับเป็น JSON รูปแบบเดียวเท่านั้น: {"script": "..."}',
+              ].join('\n');
+
+        let script: string | null = null;
+        let provider: 'workers-ai' | 'workers-ai-sealion' | 'fallback' = 'workers-ai';
+
+        const userContent = `Source: ${source}\nTitle: ${title}\nArticle:\n${content}`;
+
+        if (env.AI) {
+          try {
+            const rawResult = (await env.AI.run(
+              WORKERS_AI_PRIMARY_MODEL as Parameters<Ai['run']>[0],
+              {
+                messages: [
+                  { role: 'system', content: systemPrompt },
+                  { role: 'user', content: userContent },
+                ],
+                max_completion_tokens: 520,
+                temperature: 0.35,
+                chat_template_kwargs: { enable_thinking: false },
+                response_format: {
+                  type: 'json_schema',
+                  json_schema: {
+                    name: 'jarvis_briefing',
+                    schema: {
+                      type: 'object',
+                      properties: {
+                        script: { type: 'string' },
+                      },
+                      required: ['script'],
+                    },
+                  },
+                },
+              } as Record<string, unknown>,
+            )) as { response?: string; choices?: Array<{ message?: { content?: string } }> };
+            const out =
+              typeof rawResult?.response === 'string'
+                ? rawResult.response
+                : rawResult?.choices?.[0]?.message?.content || '';
+            const extracted = out ? extractScriptFromRaw(out) : null;
+            if (extracted) script = cleanSpokenScript(extracted);
+          } catch {
+            script = null;
+          }
+
+          if (!script && lang === 'th') {
+            try {
+              const rawResult = (await env.AI.run(
+                WORKERS_AI_THAI_FALLBACK_MODEL as Parameters<Ai['run']>[0],
+                {
+                  messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userContent },
+                  ],
+                  max_tokens: 520,
+                  temperature: 0.35,
+                } as Record<string, unknown>,
+              )) as { response?: string; choices?: Array<{ message?: { content?: string } }> };
+              const out =
+                typeof rawResult?.response === 'string'
+                  ? rawResult.response
+                  : rawResult?.choices?.[0]?.message?.content || '';
+              const extracted = out ? extractScriptFromRaw(out) : null;
+              if (extracted) {
+                script = cleanSpokenScript(extracted);
+                provider = 'workers-ai-sealion';
+              }
+            } catch {
+              script = null;
+            }
+          }
+        }
+
+        // Graceful fallback when AI quota is exhausted
+        if (!script) {
+          provider = 'fallback';
+          const lead = content.split(/(?<=[.!?。])\s+/).slice(0, 3).join(' ').slice(0, 420);
+          if (lang === 'th') {
+            const [tTitle, tLead] = await translateTextsGoogleGtx([title, lead], 'th');
+            script = cleanSpokenScript(
+              `เรียนท่านครับ รายงานสรุปข่าวจาก ${source} เรื่อง ${tTitle || title} ${
+                tLead || ''
+              } จบการรายงานครับท่าน`,
+            );
+          } else {
+            script = cleanSpokenScript(
+              `Sir, here is a brief update from ${source}. ${title}. ${lead} That concludes the briefing, Sir.`,
+            );
+          }
+        }
+
+        const res = jsonResponse({ script, lang, provider }, 200, {
+          'Cache-Control': `public, max-age=${TRANSLATE_CACHE_TTL_SECONDS}`,
+        });
+        ctx.waitUntil(cache.put(cacheKey, res.clone()));
+        return res;
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : 'ไม่สามารถสร้างบทสรุปเสียงได้' },
+          502,
+        );
+      }
+    }
+
+    if (url.pathname === '/api/jarvis/tts' && request.method === 'POST') {
+      try {
+        const body = (await request.json()) as { text?: unknown; speaker?: unknown };
+        const text = String(body?.text ?? '').trim().slice(0, 1400);
+        const allowedSpeakers = new Set(['helios', 'orion', 'angus', 'arcas', 'perseus']);
+        const speaker =
+          typeof body?.speaker === 'string' && allowedSpeakers.has(body.speaker)
+            ? body.speaker
+            : 'helios';
+
+        if (!text) {
+          return jsonResponse({ error: 'ไม่มีข้อความสำหรับสร้างเสียง' }, 400);
+        }
+
+        if (!env.AI) {
+          return jsonResponse({ fallback: 'browser-speech' }, 200);
+        }
+
+        const hash = await sha256Hex(JSON.stringify({ v: 1, text, speaker }));
+        const cacheKeyUrl = new URL('/api/jarvis/tts', url.origin);
+        cacheKeyUrl.searchParams.set('h', hash);
+        const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+        const cache = caches.default;
+
+        const cached = await cache.match(cacheKey);
+        if (cached) {
+          return cached;
+        }
+
+        try {
+          const aiResponse = (await env.AI.run(
+            '@cf/deepgram/aura-1' as Parameters<Ai['run']>[0],
+            {
+              text,
+              speaker,
+              encoding: 'mp3',
+            } as Record<string, unknown>,
+            { returnRawResponse: true } as Record<string, unknown>,
+          )) as unknown;
+
+          if (aiResponse instanceof Response && aiResponse.ok) {
+            const audioBytes = await aiResponse.arrayBuffer();
+            if (audioBytes.byteLength > 256) {
+              const outRes = new Response(audioBytes, {
+                status: 200,
+                headers: {
+                  'Content-Type': 'audio/mpeg',
+                  'Cache-Control': `public, max-age=${TRANSLATE_CACHE_TTL_SECONDS}`,
+                  'X-Jarvis-Voice': `deepgram-aura-1:${speaker}`,
+                  ...CORS_HEADERS,
+                },
+              });
+              ctx.waitUntil(cache.put(cacheKey, outRes.clone()));
+              return outRes;
+            }
+          }
+        } catch {
+          // Fall through cleanly to browser speech fallback
+        }
+
+        return jsonResponse({ fallback: 'browser-speech' }, 200);
+      } catch {
+        return jsonResponse({ fallback: 'browser-speech' }, 200);
+      }
+    }
+
     if (url.pathname === '/api/feed' && request.method === 'GET') {
       const feedUrl = (url.searchParams.get('url') || '').trim();
       const fresh = url.searchParams.get('fresh') === '1';

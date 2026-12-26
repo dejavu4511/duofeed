@@ -20,6 +20,7 @@ import type { Article, FeedSource, ReaderSettings, SmartFilter } from './core/ty
 import { useArticleTranslation } from './hooks/useArticleTranslation';
 import { useAutoTranslateHeadlines } from './hooks/useAutoTranslateHeadlines';
 import { useDuoPosture } from './hooks/useDuoPosture';
+import { useJarvisBriefing } from './hooks/useJarvisBriefing';
 import { useTheme } from './hooks/useTheme';
 import { applyAppIcon } from './utils/appIcon';
 
@@ -645,6 +646,8 @@ export function App() {
     railArticle ? translatedHeadlines[railArticle.id] : undefined,
   );
 
+  const jarvisBriefing = useJarvisBriefing(railArticle);
+
   const desktopSidebar =
     duoEnv.mode === 'desktop' ? (
       <aside className="sidebar-pane" aria-label="แถบนำทางฟีดข่าว">
@@ -707,6 +710,7 @@ export function App() {
             onUpdateSettings={handleUpdateReaderSettings}
             translatedHeadlines={translatedHeadlines}
             storyTranslation={activeArticleTranslation}
+            jarvis={jarvisBriefing}
             duoEnv={duoEnv}
             menuSide={effectiveMenuSide}
             hasSideRail={hasSideRail}
@@ -798,6 +802,7 @@ export function App() {
                 hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
                 settings={readerSettings}
                 translation={activeArticleTranslation}
+                jarvis={jarvisBriefing}
                 onBack={() => setCompactView('list')}
                 onPrev={() => {
                   if (activeIndex > 0) handleSelectArticle(filteredArticles[activeIndex - 1]);
@@ -831,6 +836,7 @@ export function App() {
                   hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
                   settings={readerSettings}
                   translation={activeArticleTranslation}
+                  jarvis={jarvisBriefing}
                   onBack={() => setCompactView('list')}
                   onPrev={() => {
                     if (activeIndex > 0) handleSelectArticle(filteredArticles[activeIndex - 1]);
@@ -875,6 +881,15 @@ export function App() {
           translationMode={activeArticleTranslation.viewMode}
           isTranslating={activeArticleTranslation.isTranslating}
           onCycleTranslate={activeArticleTranslation.cycleViewMode}
+          isJarvisActive={jarvisBriefing.isOpen && jarvisBriefing.status === 'playing'}
+          isJarvisLoading={
+            jarvisBriefing.status === 'briefing' || jarvisBriefing.status === 'synthesizing'
+          }
+          onTriggerJarvis={() =>
+            jarvisBriefing.isOpen
+              ? jarvisBriefing.togglePlayPause()
+              : jarvisBriefing.startBriefing()
+          }
           onOpenDrawer={openDrawer}
           onToggleLayout={() => {
             if (isNewspaperLayout) {

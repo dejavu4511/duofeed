@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
+  AudioLines,
   Bookmark,
   BookOpen,
   Check,
@@ -19,8 +20,10 @@ import {
 import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClient';
 import type { Article, ReaderSettings } from '../core/types';
 import type { ArticleTranslationController } from '../hooks/useArticleTranslation';
+import type { JarvisBriefingController } from '../hooks/useJarvisBriefing';
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { safeRenderArticleHtml } from '../utils/sanitize';
+import { JarvisBriefingBar } from './JarvisBriefingBar';
 
 interface ArticleReaderPaneProps {
   article: Article | null;
@@ -32,6 +35,7 @@ interface ArticleReaderPaneProps {
   hasNext: boolean;
   settings: ReaderSettings;
   translation: ArticleTranslationController;
+  jarvis: JarvisBriefingController;
   onBack: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -50,6 +54,7 @@ export function ArticleReaderPane({
   hasNext,
   settings,
   translation,
+  jarvis,
   onBack,
   onPrev,
   onNext,
@@ -333,6 +338,17 @@ export function ArticleReaderPane({
           </div>
 
           <div className="reader-toolbar-group">
+            <button
+              type="button"
+              id="btn-reader-jarvis"
+              className="jarvis-trigger-btn"
+              aria-pressed={jarvis.isOpen}
+              title="ให้ J.A.R.V.I.S. สรุปและอ่านข่าวให้ฟัง"
+              onClick={() => (jarvis.isOpen ? jarvis.togglePlayPause() : jarvis.startBriefing())}
+            >
+              <AudioLines size={14} aria-hidden="true" />
+              JARVIS
+            </button>
             <div className="font-size-stepper" role="group" aria-label="ปรับขนาดตัวอักษร">
               <button
                 type="button"
@@ -473,6 +489,8 @@ export function ArticleReaderPane({
           {displayedTitle !== article.title && (
             <p className="reader-origin-title">{article.title}</p>
           )}
+
+          <JarvisBriefingBar jarvis={jarvis} />
 
           {translation.hasPartialCachedView && translation.remainingBlocks > 0 && (
             <div className="cached-translation-card" role="region" aria-label="ส่วนที่แปลภาษาไทยไว้แล้ว">

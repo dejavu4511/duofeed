@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  AudioLines,
   Bookmark,
   CheckCheck,
   ChevronDown,
@@ -42,6 +43,9 @@ interface DuoSideRailProps {
   translationMode: ArticleTranslationView;
   isTranslating: boolean;
   onCycleTranslate: () => void;
+  isJarvisActive: boolean;
+  isJarvisLoading: boolean;
+  onTriggerJarvis: () => void;
   onOpenDrawer: () => void;
   onToggleLayout: () => void;
   onToggleScrollRead: () => void;
@@ -82,6 +86,9 @@ export function DuoSideRail({
   translationMode,
   isTranslating,
   onCycleTranslate,
+  isJarvisActive,
+  isJarvisLoading,
+  onTriggerJarvis,
   onOpenDrawer,
   onToggleLayout,
   onToggleScrollRead,
@@ -110,6 +117,7 @@ export function DuoSideRail({
       className="duo-side-rail"
       id="duo-side-rail"
       data-edge={edge}
+      data-context={isReaderOpen ? 'reader' : 'list'}
       aria-label="แถบเครื่องมือด้านข้าง iPhone Duo"
       style={{
         width: `${widthPx}px`,
@@ -128,6 +136,21 @@ export function DuoSideRail({
             >
               <ArrowLeft size={20} aria-hidden="true" />
               <span className="duo-rail-label">กลับ</span>
+            </button>
+            <button
+              type="button"
+              className="duo-rail-btn duo-rail-btn-jarvis"
+              id="rail-btn-jarvis"
+              aria-label="ให้ J.A.R.V.I.S. สรุปและอ่านข่าวให้ฟัง"
+              aria-pressed={isJarvisActive}
+              onClick={onTriggerJarvis}
+            >
+              {isJarvisLoading ? (
+                <Loader2 size={19} className="spin" aria-hidden="true" />
+              ) : (
+                <AudioLines size={19} aria-hidden="true" />
+              )}
+              <span className="duo-rail-label">JARVIS</span>
             </button>
             {canTranslate && (
               <button
