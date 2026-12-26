@@ -1,5 +1,15 @@
-const CACHE_NAME = 'duofeed-shell-v1';
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'duofeed-shell-v2';
+const SHELL_ASSETS = [
+  '/',
+  '/manifest.webmanifest',
+  '/manifest-editorial.webmanifest',
+  '/manifest-modern.webmanifest',
+  '/manifest-newsprint.webmanifest',
+  '/apple-touch-icon.png',
+  '/icons/editorial-180.png',
+  '/icons/modern-180.png',
+  '/icons/newsprint-180.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -25,9 +25,34 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="DuoFeed" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link id="favicon-link" rel="icon" type="image/png" sizes="64x64" href="/icons/editorial-64.png" />
+    <link
+      id="apple-touch-icon-link"
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/editorial-180.png"
+    />
+    <link id="manifest-link" rel="manifest" href="/manifest-editorial.webmanifest" />
+    <script>
+      try {
+        var validIcons = { editorial: 1, modern: 1, newsprint: 1 };
+        var qsIcon = new URLSearchParams(location.search).get('icon');
+        var iconId =
+          qsIcon && validIcons[qsIcon]
+            ? qsIcon
+            : localStorage.getItem('duofeed:app-icon');
+        if (!iconId || !validIcons[iconId]) iconId = 'editorial';
+        if (qsIcon && validIcons[qsIcon]) {
+          localStorage.setItem('duofeed:app-icon', iconId);
+        }
+        var fav = document.getElementById('favicon-link');
+        var apple = document.getElementById('apple-touch-icon-link');
+        var man = document.getElementById('manifest-link');
+        if (fav) fav.href = '/icons/' + iconId + '-64.png';
+        if (apple) apple.href = '/icons/' + iconId + '-180.png';
+        if (man) man.href = '/manifest-' + iconId + '.webmanifest';
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

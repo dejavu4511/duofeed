@@ -1,0 +1,32 @@
+{
+  "name": "DuoFeed — อ่านข่าว RSS สำหรับ iPhone Duo",
+  "short_name": "DuoFeed",
+  "description": "อ่านข่าว RSS/Atom สไตล์ Feedly และหนังสือพิมพ์ พร้อมแปลไทยอัตโนมัติ รองรับจอพับ iPhone Duo",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0F1E17",
+  "theme_color": "#14532D",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/icons/modern-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/modern-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/modern-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

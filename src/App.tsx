@@ -19,6 +19,7 @@ import { useArticleTranslation } from './hooks/useArticleTranslation';
 import { useAutoTranslateHeadlines } from './hooks/useAutoTranslateHeadlines';
 import { useDuoPosture } from './hooks/useDuoPosture';
 import { useTheme } from './hooks/useTheme';
+import { applyAppIcon } from './utils/appIcon';
 
 export function App() {
   const { theme, setTheme, systemDark } = useTheme();
@@ -81,6 +82,10 @@ export function App() {
   useEffect(() => {
     storage.set(STORAGE_KEYS.READER_SETTINGS, readerSettings);
   }, [readerSettings]);
+
+  useEffect(() => {
+    applyAppIcon(readerSettings.appIcon);
+  }, [readerSettings.appIcon]);
 
   const toFailedMap = (errors: Array<{ feedId: string; message: string }>) => {
     const map: Record<string, string> = {};

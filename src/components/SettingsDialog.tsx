@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
-import { Monitor, Moon, Sun, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Monitor, Moon, RotateCw, Sun, X } from 'lucide-react';
 import type { ReaderSettings, ThemePreference } from '../core/types';
+import { APP_ICON_OPTIONS } from '../utils/appIcon';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -22,6 +23,7 @@ export function SettingsDialog({
   onClose,
 }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [iconChanged, setIconChanged] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -145,6 +147,81 @@ export function SettingsDialog({
               Newsprint
             </button>
           </div>
+        </div>
+
+        <div className="app-icon-section">
+          <div className="app-icon-section-head">
+            <div>
+              <div className="field-label">ไอคอนหน้าจอโฮม (Add to Home Screen)</div>
+              <div className="discover-desc">
+                เลือกแบบที่ชอบจากทั้ง 3 สไตล์ แล้วกด แชร์ → เพิ่มไปยังหน้าจอโฮม ใน Safari เพื่อใช้ไอคอนนั้น
+              </div>
+            </div>
+          </div>
+
+          <div className="app-icon-grid" role="radiogroup" aria-label="เลือกไอคอนหน้าจอโฮม">
+            {APP_ICON_OPTIONS.map((opt) => {
+              const selected = readerSettings.appIcon === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  id={`btn-app-icon-${opt.id}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className="app-icon-card"
+                  data-selected={selected ? 'true' : 'false'}
+                  onClick={() => {
+                    if (readerSettings.appIcon !== opt.id) {
+                      onUpdateReaderSettings({ appIcon: opt.id });
+                      setIconChanged(true);
+                    }
+                  }}
+                >
+                  <span className="app-icon-squircle-wrap">
+                    <img
+                      src={opt.previewSrc}
+                      alt={opt.name}
+                      width={64}
+                      height={64}
+                      className="app-icon-squircle"
+                    />
+                    {selected && (
+                      <span className="app-icon-check" aria-hidden="true">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                    {opt.badgeText && !selected && (
+                      <span className="app-icon-badge">{opt.badgeText}</span>
+                    )}
+                  </span>
+                  <span className="app-icon-home-label">DuoFeed</span>
+                  <span className="app-icon-name">{opt.name}</span>
+                  <span className="app-icon-tagline">{opt.tagline}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {iconChanged && (
+            <div className="app-icon-hint">
+              <span>
+                เปลี่ยนไอคอนเรียบร้อยแล้ว — หากพรีวิวใน Safari ยังแสดงรูปเดิม ให้กดรีเฟรช 1 ครั้งก่อน Add to Home Screen
+              </span>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => {
+                  const nextUrl = new URL(window.location.href);
+                  nextUrl.searchParams.set('icon', readerSettings.appIcon);
+                  window.location.href = nextUrl.toString();
+                }}
+              >
+                <RotateCw size={13} aria-hidden="true" />
+                รีเฟรชตอนนี้
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="settings-row">

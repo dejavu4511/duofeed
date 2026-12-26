@@ -60,11 +60,21 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   sideRail: true,
   autoTranslateHeadlines: true,
   translationStyle: 'thai',
+  appIcon: 'editorial',
 };
 
 export function loadReaderSettings(): ReaderSettings {
   const stored = storage.get<Partial<ReaderSettings>>(STORAGE_KEYS.READER_SETTINGS, {});
-  return { ...DEFAULT_READER_SETTINGS, ...stored };
+  const merged: ReaderSettings = { ...DEFAULT_READER_SETTINGS, ...stored };
+  try {
+    const directIcon = globalThis.localStorage?.getItem('duofeed:app-icon');
+    if (directIcon === 'editorial' || directIcon === 'modern' || directIcon === 'newsprint') {
+      merged.appIcon = directIcon;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return merged;
 }
 
 export function loadStoredFeeds(starter: FeedSource[]): FeedSource[] {
