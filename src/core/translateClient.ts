@@ -3,7 +3,11 @@ import { STORAGE_KEYS, storage } from './storage';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
 const MAX_LOCAL_CACHE_ENTRIES = 600;
 
-export type TranslationProvider = 'workers-ai' | 'google-gtx' | 'cache';
+export type TranslationProvider =
+  | 'workers-ai'
+  | 'workers-ai-sealion'
+  | 'google-gtx'
+  | 'cache';
 
 export interface TranslatedArticleBundle {
   translatedTitle: string;
@@ -31,6 +35,8 @@ let persistTimer: number | null = null;
 
 function getCache(): Map<string, string> {
   if (!memoryCache) {
+    // Clean up legacy v1 cache with older literal translations
+    storage.remove('duofeed:translations:v1');
     const stored = storage.get<Array<[string, string]>>(STORAGE_KEYS.TRANSLATIONS, []);
     memoryCache = new Map(Array.isArray(stored) ? stored : []);
   }
@@ -140,7 +146,7 @@ export async function translateTextsToThai(
     const rawText = await response.text();
     interface TranslateApiResponse {
       translations?: string[];
-      provider?: 'workers-ai' | 'google-gtx';
+      provider?: 'workers-ai' | 'workers-ai-sealion' | 'google-gtx';
       error?: string;
     }
     let payload: TranslateApiResponse | null = null;

@@ -45,7 +45,7 @@ export const STORAGE_KEYS = {
   SAVED_IDS: 'duofeed:saved-ids:v1',
   READER_SETTINGS: 'duofeed:reader-settings:v1',
   CACHED_ARTICLES: 'duofeed:cached-articles:v2',
-  TRANSLATIONS: 'duofeed:translations:v1',
+  TRANSLATIONS: 'duofeed:translations:v2',
 } as const;
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {

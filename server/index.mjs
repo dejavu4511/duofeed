@@ -518,6 +518,116 @@ async function translateChunkGoogleGtx(text, targetLang = 'th') {
   }
 }
 
+const TECH_PHRASES_INSENSITIVE = [
+  'pull request', 'merge request', 'prompt injection', 'zero-day', 'zero day',
+  'memory leak', 'buffer overflow', 'race condition', 'open source', 'open-source',
+  'open weight', 'open-weight', 'closed source', 'machine learning', 'deep learning',
+  'reinforcement learning', 'context window', 'fine-tuning', 'fine tuning',
+  'system prompt', 'function calling', 'tool calling', 'vibe coding', 'agentic ai',
+  'supply chain attack', 'dark mode', 'light mode', 'dynamic island', 'always-on display',
+  'apple silicon', 'apple intelligence', 'app store', 'face id', 'touch id', 'iphone duo',
+  'macbook pro', 'macbook air', 'mac studio', 'mac mini', 'ipad pro', 'ipad air',
+  'apple watch', 'vision pro', 'airpods pro', 'airpods max', 'claude code',
+  'claude sonnet', 'claude opus', 'claude haiku', 'github actions', 'github copilot',
+  'visual studio code', 'vs code', 'cloudflare workers', 'workers ai', 'edge computing',
+  'web assembly', 'service worker', 'progressive web app', 'single page application',
+  'command line', 'source code', 'code review', 'unit test', 'end-to-end',
+  'smart home', 'mixed reality', 'augmented reality', 'virtual reality',
+  'spatial computing', 'solid-state', 'neural engine', 'ray tracing',
+];
+
+const TECH_TERMS_INSENSITIVE = [
+  'backdoor', 'ransomware', 'malware', 'spyware', 'phishing', 'rootkit', 'botnet',
+  'keylogger', 'jailbreak', 'sideloading', 'sideload', 'sandboxing', 'sandbox', 'kernel',
+  'bootloader', 'firmware', 'middleware', 'serverless', 'microservices', 'microservice',
+  'kubernetes', 'docker', 'containers', 'container', 'virtualization', 'hypervisor',
+  'webhook', 'webhooks', 'endpoint', 'endpoints', 'payload', 'codebase', 'repository',
+  'repositories', 'monorepo', 'changelog', 'roadmap', 'refactor', 'refactoring',
+  'deprecated', 'deprecation', 'compiler', 'transpiler', 'bundler', 'linter', 'formatter',
+  'debugger', 'profiler', 'runtime', 'benchmark', 'benchmarks', 'overclock', 'overclocking',
+  'latency', 'throughput', 'inference', 'quantization', 'embedding', 'embeddings',
+  'tokenizer', 'tokenization', 'hallucination', 'hallucinations', 'multimodal', 'agentic',
+  'chatbot', 'chatbots', 'typescript', 'javascript', 'webassembly', 'graphql',
+  'postgresql', 'postgres', 'sqlite', 'mongodb', 'redis', 'nextjs', 'next.js', 'node.js',
+  'nodejs', 'tailwind', 'webpack', 'esbuild', 'homebrew', 'systemd', 'anacron', 'crontab',
+  'openssl', 'wireguard', 'tailscale', 'cloudflare', 'vercel', 'supabase', 'firebase',
+  'firestore', 'bigquery', 'xcode', 'testflight', 'swiftui', 'airdrop', 'carplay',
+  'magsafe', 'icloud', 'imessage', 'facetime', 'macos', 'ipados', 'watchos', 'visionos',
+  'tvos', 'ios', 'android', 'linux', 'debian', 'ubuntu', 'fedora', 'archlinux', 'windows',
+  'chromium', 'webkit', 'firefox', 'safari', 'oled', 'microled', 'miniled', 'ltpo',
+  'usb-c', 'thunderbolt', 'wi-fi', 'bluetooth', 'esim', 'nvme', 'ddr5', 'lpddr5x', 'pcie',
+  'chatgpt', 'openai', 'anthropic', 'deepmind', 'deepseek', 'perplexity', 'midjourney',
+  'huggingface', 'langchain', 'ollama', 'vllm', 'pytorch', 'tensorflow', 'cuda', 'rocm',
+  'vulkan', 'webgpu', 'webgl', 'opengl', 'directx', 'github', 'gitlab', 'bitbucket',
+  'stackoverflow', 'hackernews', 'subagent', 'subagents', 'worktree', 'opml', 'rss',
+  'pwa', 'spa', 'ssr', 'ssg', 'cdn', 'dns', 'tls', 'ssl', 'ssh', 'vpn', 'http', 'https',
+  'grpc', 'json', 'yaml', 'toml', 'wasm', 'html', 'css', 'sql', 'nosql', 'llm', 'llms',
+  'vlm', 'rag', 'mcp', 'api', 'apis', 'sdk', 'cli', 'ide', 'gpu', 'gpus', 'cpu', 'cpus',
+  'npu', 'tpu', 'soc', 'ram', 'ssd', 'hdd', 'ci/cd', 'devops', 'mlops', 'saas', 'paas',
+  'iaas', 'zero-trust', 'oauth', 'passkey', 'passkeys', 'webauthn', '2fa', 'mfa', 'sso',
+];
+
+const TECH_PROPER_CASE_SENSITIVE = [
+  'Rust', 'Swift', 'React', 'Vue', 'Svelte', 'Angular', 'SolidJS', 'Astro', 'Vite', 'Bun',
+  'Deno', 'Python', 'Ruby', 'Kotlin', 'Scala', 'Elixir', 'Zig', 'Mojo', 'Claude', 'Sonnet',
+  'Opus', 'Haiku', 'Gemini', 'Gemma', 'Llama', 'Qwen', 'Mistral', 'Codex', 'Copilot',
+  'Cursor', 'Windsurf', 'Devin', 'Sora', 'Grok', 'Nvidia', 'NVIDIA', 'Apple', 'Google',
+  'Meta', 'Microsoft', 'Amazon', 'AWS', 'Azure', 'GCP', 'Intel', 'AMD', 'Qualcomm',
+  'Snapdragon', 'TSMC', 'ARM', 'RISC-V', 'Git', 'Siri', 'Finder', 'Spotlight', 'Shortcuts',
+  'Metal', 'CoreML', 'Tensor', 'Pixel', 'Galaxy', 'ThinkPad', 'Steam', 'Nintendo',
+  'PlayStation', 'Xbox',
+];
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const INSENSITIVE_TECH_REGEX = new RegExp(
+  `(?<![A-Za-z0-9_])(${[...TECH_PHRASES_INSENSITIVE, ...TECH_TERMS_INSENSITIVE]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|')})(?![A-Za-z0-9_])`,
+  'gi',
+);
+
+const SENSITIVE_TECH_REGEX = new RegExp(
+  `(?<![A-Za-z0-9_])(${[...TECH_PROPER_CASE_SENSITIVE]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|')})(?![A-Za-z0-9_])`,
+  'g',
+);
+
+const TECHNICAL_TOKEN_REGEX =
+  /(`[^`]{1,60}`|(?:^|\s)--[a-z0-9][a-z0-9-]{1,30}|\b(?:M[1-9]|A1[0-9]|A2[0-9])(?:\s+(?:Pro|Max|Ultra))?\b|\bv\d+\.\d+(?:\.\d+)?(?:-[a-z0-9.]+)?\b)/g;
+
+function protectTechTerms(text) {
+  const tokens = [];
+  const stash = (match) => {
+    const idx = tokens.length;
+    tokens.push(match);
+    return `ZXQ${idx}ZXQ`;
+  };
+  let out = text.replace(TECHNICAL_TOKEN_REGEX, (m) => {
+    if (m.startsWith(' ')) return ` ${stash(m.slice(1))}`;
+    return stash(m);
+  });
+  out = out.replace(INSENSITIVE_TECH_REGEX, stash);
+  out = out.replace(SENSITIVE_TECH_REGEX, stash);
+  return { protectedText: out, tokens };
+}
+
+function restoreTechTerms(translated, tokens) {
+  if (!tokens || tokens.length === 0) return translated;
+  return translated
+    .replace(/ZXQ\s*(\d+)\s*ZXQ/gi, (_m, rawIdx) => {
+      const idx = Number(rawIdx);
+      return Number.isInteger(idx) && idx >= 0 && idx < tokens.length ? tokens[idx] : _m;
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 async function translateTextsGoogleGtx(texts, targetLang = 'th') {
   const results = new Array(texts.length).fill('');
   const pending = [];
@@ -528,11 +638,14 @@ async function translateTextsGoogleGtx(texts, targetLang = 'th') {
       results[i] = '';
       continue;
     }
-    const cacheKey = `${targetLang}:${raw}`;
+    const cacheKey = `v2:${targetLang}:${raw}`;
     if (translateCache.has(cacheKey)) {
       results[i] = translateCache.get(cacheKey);
+    } else if (targetLang === 'th') {
+      const { protectedText, tokens } = protectTechTerms(raw);
+      pending.push({ index: i, raw, protectedText, tokens, cacheKey });
     } else {
-      pending.push({ index: i, text: raw, cacheKey });
+      pending.push({ index: i, raw, protectedText: raw, tokens: [], cacheKey });
     }
   }
 
@@ -542,20 +655,20 @@ async function translateTextsGoogleGtx(texts, targetLang = 'th') {
     let batchChars = 0;
     while (cursor < pending.length) {
       const next = pending[cursor];
-      if (batch.length > 0 && batchChars + next.text.length > 1400) break;
+      if (batch.length > 0 && batchChars + next.protectedText.length > 1400) break;
       batch.push(next);
-      batchChars += next.text.length + TRANSLATE_SEP.length;
+      batchChars += next.protectedText.length + TRANSLATE_SEP.length;
       cursor++;
       if (batch.length >= 12) break;
     }
 
-    const joined = batch.map((b) => b.text).join(TRANSLATE_SEP);
+    const joined = batch.map((b) => b.protectedText).join(TRANSLATE_SEP);
     try {
       const translatedJoined = await translateChunkGoogleGtx(joined, targetLang);
       const parts = translatedJoined.split(/\s*\[\[\[DUOFEED_SEP_9F2A\]\]\]\s*/);
       if (parts.length === batch.length) {
         for (let j = 0; j < batch.length; j++) {
-          const clean = parts[j].trim();
+          const clean = restoreTechTerms(parts[j].trim(), batch[j].tokens);
           results[batch[j].index] = clean;
           translateCache.set(batch[j].cacheKey, clean);
         }
@@ -567,11 +680,12 @@ async function translateTextsGoogleGtx(texts, targetLang = 'th') {
 
     for (const item of batch) {
       try {
-        const clean = (await translateChunkGoogleGtx(item.text, targetLang)).trim();
+        const translated = (await translateChunkGoogleGtx(item.protectedText, targetLang)).trim();
+        const clean = restoreTechTerms(translated, item.tokens);
         results[item.index] = clean;
         translateCache.set(item.cacheKey, clean);
       } catch {
-        results[item.index] = item.text;
+        results[item.index] = item.raw;
       }
     }
   }

@@ -437,8 +437,437 @@ function jsonResponse(
 }
 
 const TRANSLATE_CACHE_TTL_SECONDS = 86_400; // 24 hours at Cloudflare Edge
+const TRANSLATE_CACHE_VERSION = 2;
 const TRANSLATE_SEP = '\n[[[DUOFEED_SEP_9F2A]]]\n';
-const WORKERS_AI_TRANSLATE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const WORKERS_AI_PRIMARY_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const WORKERS_AI_THAI_FALLBACK_MODEL = '@cf/aisingapore/gemma-sea-lion-v4-27b-it';
+
+/**
+ * Protects unambiguous IT, Dev, AI, Apple, and Security technical terms from being
+ * translated literally into nonsensical Thai by rule-based / generic MT fallbacks
+ * (e.g. "backdoor" -> "ประตูหลัง", "pull request" -> "คำขอดึง", "Rust" -> "สนิม").
+ */
+const TECH_PHRASES_INSENSITIVE = [
+  'pull request',
+  'merge request',
+  'prompt injection',
+  'zero-day',
+  'zero day',
+  'memory leak',
+  'buffer overflow',
+  'race condition',
+  'open source',
+  'open-source',
+  'open weight',
+  'open-weight',
+  'closed source',
+  'machine learning',
+  'deep learning',
+  'reinforcement learning',
+  'context window',
+  'fine-tuning',
+  'fine tuning',
+  'system prompt',
+  'function calling',
+  'tool calling',
+  'vibe coding',
+  'agentic ai',
+  'supply chain attack',
+  'dark mode',
+  'light mode',
+  'dynamic island',
+  'always-on display',
+  'apple silicon',
+  'apple intelligence',
+  'app store',
+  'face id',
+  'touch id',
+  'iphone duo',
+  'macbook pro',
+  'macbook air',
+  'mac studio',
+  'mac mini',
+  'ipad pro',
+  'ipad air',
+  'apple watch',
+  'vision pro',
+  'airpods pro',
+  'airpods max',
+  'claude code',
+  'claude sonnet',
+  'claude opus',
+  'claude haiku',
+  'github actions',
+  'github copilot',
+  'visual studio code',
+  'vs code',
+  'cloudflare workers',
+  'workers ai',
+  'edge computing',
+  'web assembly',
+  'service worker',
+  'progressive web app',
+  'single page application',
+  'command line',
+  'source code',
+  'code review',
+  'unit test',
+  'end-to-end',
+  'smart home',
+  'mixed reality',
+  'augmented reality',
+  'virtual reality',
+  'spatial computing',
+  'solid-state',
+  'neural engine',
+  'ray tracing',
+];
+
+const TECH_TERMS_INSENSITIVE = [
+  'backdoor',
+  'ransomware',
+  'malware',
+  'spyware',
+  'phishing',
+  'rootkit',
+  'botnet',
+  'keylogger',
+  'jailbreak',
+  'sideloading',
+  'sideload',
+  'sandboxing',
+  'sandbox',
+  'kernel',
+  'bootloader',
+  'firmware',
+  'middleware',
+  'serverless',
+  'microservices',
+  'microservice',
+  'kubernetes',
+  'docker',
+  'containers',
+  'container',
+  'virtualization',
+  'hypervisor',
+  'webhook',
+  'webhooks',
+  'endpoint',
+  'endpoints',
+  'payload',
+  'codebase',
+  'repository',
+  'repositories',
+  'monorepo',
+  'changelog',
+  'roadmap',
+  'refactor',
+  'refactoring',
+  'deprecated',
+  'deprecation',
+  'compiler',
+  'transpiler',
+  'bundler',
+  'linter',
+  'formatter',
+  'debugger',
+  'profiler',
+  'runtime',
+  'benchmark',
+  'benchmarks',
+  'overclock',
+  'overclocking',
+  'latency',
+  'throughput',
+  'inference',
+  'quantization',
+  'embedding',
+  'embeddings',
+  'tokenizer',
+  'tokenization',
+  'hallucination',
+  'hallucinations',
+  'multimodal',
+  'agentic',
+  'chatbot',
+  'chatbots',
+  'typescript',
+  'javascript',
+  'webassembly',
+  'graphql',
+  'postgresql',
+  'postgres',
+  'sqlite',
+  'mongodb',
+  'redis',
+  'nextjs',
+  'next.js',
+  'node.js',
+  'nodejs',
+  'tailwind',
+  'webpack',
+  'esbuild',
+  'homebrew',
+  'systemd',
+  'anacron',
+  'crontab',
+  'openssl',
+  'wireguard',
+  'tailscale',
+  'cloudflare',
+  'vercel',
+  'supabase',
+  'firebase',
+  'firestore',
+  'bigquery',
+  'xcode',
+  'testflight',
+  'swiftui',
+  'airdrop',
+  'carplay',
+  'magsafe',
+  'icloud',
+  'imessage',
+  'facetime',
+  'macos',
+  'ipados',
+  'watchos',
+  'visionos',
+  'tvos',
+  'ios',
+  'android',
+  'linux',
+  'debian',
+  'ubuntu',
+  'fedora',
+  'archlinux',
+  'windows',
+  'chromium',
+  'webkit',
+  'firefox',
+  'safari',
+  'oled',
+  'microled',
+  'miniled',
+  'ltpo',
+  'usb-c',
+  'thunderbolt',
+  'wi-fi',
+  'bluetooth',
+  'esim',
+  'nvme',
+  'ddr5',
+  'lpddr5x',
+  'pcie',
+  'chatgpt',
+  'openai',
+  'anthropic',
+  'deepmind',
+  'deepseek',
+  'perplexity',
+  'midjourney',
+  'huggingface',
+  'langchain',
+  'ollama',
+  'vllm',
+  'pytorch',
+  'tensorflow',
+  'cuda',
+  'rocm',
+  'vulkan',
+  'webgpu',
+  'webgl',
+  'opengl',
+  'directx',
+  'github',
+  'gitlab',
+  'bitbucket',
+  'stackoverflow',
+  'hackernews',
+  'subagent',
+  'subagents',
+  'worktree',
+  'opml',
+  'rss',
+  'pwa',
+  'spa',
+  'ssr',
+  'ssg',
+  'cdn',
+  'dns',
+  'tls',
+  'ssl',
+  'ssh',
+  'vpn',
+  'http',
+  'https',
+  'grpc',
+  'json',
+  'yaml',
+  'toml',
+  'wasm',
+  'html',
+  'css',
+  'sql',
+  'nosql',
+  'llm',
+  'llms',
+  'vlm',
+  'rag',
+  'mcp',
+  'api',
+  'apis',
+  'sdk',
+  'cli',
+  'ide',
+  'gpu',
+  'gpus',
+  'cpu',
+  'cpus',
+  'npu',
+  'tpu',
+  'soc',
+  'ram',
+  'ssd',
+  'hdd',
+  'ci/cd',
+  'devops',
+  'mlops',
+  'saas',
+  'paas',
+  'iaas',
+  'zero-trust',
+  'oauth',
+  'passkey',
+  'passkeys',
+  'webauthn',
+  '2fa',
+  'mfa',
+  'sso',
+];
+
+// Terms that are ordinary English words when lowercase ("rust", "swift", "sonnet", "cursor", "branch", "react")
+// so only protect them when capitalized as proper tech names or model/language names!
+const TECH_PROPER_CASE_SENSITIVE = [
+  'Rust',
+  'Swift',
+  'React',
+  'Vue',
+  'Svelte',
+  'Angular',
+  'SolidJS',
+  'Astro',
+  'Vite',
+  'Bun',
+  'Deno',
+  'Python',
+  'Ruby',
+  'Kotlin',
+  'Scala',
+  'Elixir',
+  'Zig',
+  'Mojo',
+  'Claude',
+  'Sonnet',
+  'Opus',
+  'Haiku',
+  'Gemini',
+  'Gemma',
+  'Llama',
+  'Qwen',
+  'Mistral',
+  'Codex',
+  'Copilot',
+  'Cursor',
+  'Windsurf',
+  'Devin',
+  'Sora',
+  'Grok',
+  'Nvidia',
+  'NVIDIA',
+  'Apple',
+  'Google',
+  'Meta',
+  'Microsoft',
+  'Amazon',
+  'AWS',
+  'Azure',
+  'GCP',
+  'Intel',
+  'AMD',
+  'Qualcomm',
+  'Snapdragon',
+  'TSMC',
+  'ARM',
+  'RISC-V',
+  'Git',
+  'Siri',
+  'Finder',
+  'Spotlight',
+  'Shortcuts',
+  'Metal',
+  'CoreML',
+  'Tensor',
+  'Pixel',
+  'Galaxy',
+  'ThinkPad',
+  'Steam',
+  'Nintendo',
+  'PlayStation',
+  'Xbox',
+];
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const INSENSITIVE_TECH_REGEX = new RegExp(
+  `(?<![A-Za-z0-9_])(${[...TECH_PHRASES_INSENSITIVE, ...TECH_TERMS_INSENSITIVE]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|')})(?![A-Za-z0-9_])`,
+  'gi',
+);
+
+const SENSITIVE_TECH_REGEX = new RegExp(
+  `(?<![A-Za-z0-9_])(${[...TECH_PROPER_CASE_SENSITIVE]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join('|')})(?![A-Za-z0-9_])`,
+  'g',
+);
+
+// Inline code, CLI flags (--foo), version tags (v2.4.1), and Apple chip SKUs (M4 Pro / A19 Pro)
+const TECHNICAL_TOKEN_REGEX =
+  /(`[^`]{1,60}`|(?:^|\s)--[a-z0-9][a-z0-9-]{1,30}|\b(?:M[1-9]|A1[0-9]|A2[0-9])(?:\s+(?:Pro|Max|Ultra))?\b|\bv\d+\.\d+(?:\.\d+)?(?:-[a-z0-9.]+)?\b)/g;
+
+function protectTechTerms(text: string): { protectedText: string; tokens: string[] } {
+  const tokens: string[] = [];
+  const stash = (match: string) => {
+    const idx = tokens.length;
+    tokens.push(match);
+    return `ZXQ${idx}ZXQ`;
+  };
+
+  let out = text.replace(TECHNICAL_TOKEN_REGEX, (m) => {
+    if (m.startsWith(' ')) return ` ${stash(m.slice(1))}`;
+    return stash(m);
+  });
+  out = out.replace(INSENSITIVE_TECH_REGEX, stash);
+  out = out.replace(SENSITIVE_TECH_REGEX, stash);
+  return { protectedText: out, tokens };
+}
+
+function restoreTechTerms(translated: string, tokens: string[]): string {
+  if (tokens.length === 0) return translated;
+  let out = translated.replace(/ZXQ\s*(\d+)\s*ZXQ/gi, (_m, rawIdx: string) => {
+    const idx = Number(rawIdx);
+    return Number.isInteger(idx) && idx >= 0 && idx < tokens.length ? tokens[idx] : _m;
+  });
+  // Clean up double spaces introduced around restored English tokens
+  out = out.replace(/\s{2,}/g, ' ').trim();
+  return out;
+}
 
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
@@ -447,22 +876,38 @@ async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
-function extractJsonStringArray(raw: string, expectedLength: number): string[] | null {
-  const cleaned = raw
-    .trim()
+function stripThinkingBlocks(raw: string): string {
+  return raw
+    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+    .replace(/<\|thought\|>[\s\S]*?<\|\/thought\|>/gi, '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
+}
+
+function extractTranslatedStrings(raw: string, expectedLength: number): string[] | null {
+  const cleaned = stripThinkingBlocks(raw)
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
 
+  const validateArray = (arr: unknown): string[] | null => {
+    if (
+      Array.isArray(arr) &&
+      arr.length === expectedLength &&
+      arr.every((item) => typeof item === 'string')
+    ) {
+      return arr.map((item) => item.trim());
+    }
+    return null;
+  };
+
   const tryParse = (candidate: string): string[] | null => {
     try {
       const parsed = JSON.parse(candidate) as unknown;
-      if (
-        Array.isArray(parsed) &&
-        parsed.length === expectedLength &&
-        parsed.every((item) => typeof item === 'string')
-      ) {
-        return parsed.map((item) => item.trim());
+      const directArr = validateArray(parsed);
+      if (directArr) return directArr;
+      if (parsed && typeof parsed === 'object' && 'translations' in parsed) {
+        return validateArray((parsed as { translations?: unknown }).translations);
       }
     } catch {
       // Ignore parse error
@@ -473,44 +918,93 @@ function extractJsonStringArray(raw: string, expectedLength: number): string[] |
   const direct = tryParse(cleaned);
   if (direct) return direct;
 
-  const start = cleaned.indexOf('[');
-  const end = cleaned.lastIndexOf(']');
-  if (start >= 0 && end > start) {
-    return tryParse(cleaned.slice(start, end + 1));
+  const objStart = cleaned.indexOf('{');
+  const objEnd = cleaned.lastIndexOf('}');
+  if (objStart >= 0 && objEnd > objStart) {
+    const fromObj = tryParse(cleaned.slice(objStart, objEnd + 1));
+    if (fromObj) return fromObj;
+  }
+
+  const arrStart = cleaned.indexOf('[');
+  const arrEnd = cleaned.lastIndexOf(']');
+  if (arrStart >= 0 && arrEnd > arrStart) {
+    return tryParse(cleaned.slice(arrStart, arrEnd + 1));
   }
   return null;
 }
 
-async function translateWithWorkersAi(
+function buildThaiTechSystemPrompt(count: number, mode: 'headlines' | 'article'): string {
+  const styleHint =
+    mode === 'headlines'
+      ? 'Write crisp, natural Thai tech/business news headlines and summaries in the editorial style of Blognone, MacThai, and Brand Inside.'
+      : 'Write fluent, accurate Thai editorial prose in the style of leading Thai tech and business journalism (like Blognone / The Standard).';
+
+  return [
+    'You are a senior Thai technology & business news editor translating English/foreign news into natural Thai.',
+    styleHint,
+    'CRITICAL TERMINOLOGY RULES:',
+    '1. NEVER translate IT, software engineering, cybersecurity, AI, or hardware technical terms literally into awkward Thai.',
+    '   Keep technical terms in English OR standard Thai tech loanwords (ทับศัพท์) as Thai tech readers actually use them:',
+    '   - Examples to KEEP in English: backdoor (NOT ประตูหลัง), zero-day (NOT ศูนย์วัน), pull request / PR (NOT คำขอดึง), commit, branch (NOT กิ่ง), merge, fork, repo, kernel (NOT เมล็ด), container (NOT ภาชนะ), sandbox (NOT กระบะทราย), pipeline (NOT ท่อส่ง), framework (NOT กรอบงาน), runtime, compiler, middleware, serverless, webhook, endpoint, payload, memory leak, prompt injection, jailbreak, ransomware, malware, phishing, exploit, firmware, bootloader, sideloading, benchmark, latency, throughput, inference, fine-tuning, context window, token, agent, API, SDK, CLI, MCP, LLM, RAG, GPU, CPU, NPU, SoC, OLED, USB-C, dark mode, widget, plugin.',
+    '   - Examples of standard Thai loanwords (ทับศัพท์) or English: patch → แพตช์/patch (NOT แผ่นแปะ), bug → บั๊ก (NOT แมลง), cache → แคช, cloud → คลาวด์ (NOT เมฆ), server → เซิร์ฟเวอร์, chip → ชิป (NOT มันฝรั่งทอด), open-source → โอเพ่นซอร์ส / open-source, startup → สตาร์ทอัพ.',
+    '2. NEVER translate brand names, product names, programming languages, frameworks, or AI model names:',
+    '   e.g., Apple, iPhone, MacBook, iOS, macOS, Android, Google, OpenAI, Anthropic, Claude, Sonnet (NOT โคลง), Opus, Haiku, Gemini, Gemma, ChatGPT, Cursor, Copilot, Rust (NOT สนิม), Swift (NOT รวดเร็ว), React (NOT ตอบสนอง), Go, Python, Docker, Kubernetes, Linux, Debian, Cloudflare.',
+    '3. Keep version numbers, CLI flags, package names, and numbers exact.',
+    `4. Return ONLY a JSON object of the form {"translations": [...]} with EXACTLY ${count} Thai strings matching the input order. No markdown fences or commentary.`,
+  ].join('\n');
+}
+
+async function runWorkersAiModel(
   ai: Ai,
+  model: string,
   texts: string[],
   targetLang: string,
   mode: 'headlines' | 'article',
+  useStructuredThinkingOff: boolean,
 ): Promise<string[] | null> {
-  const langName = targetLang === 'th' ? 'Thai' : targetLang;
-  const styleHint =
-    mode === 'headlines'
-      ? 'Use crisp, natural Thai news headline and summary phrasing.'
-      : 'Use fluent, readable Thai editorial prose that preserves meaning accurately.';
+  const systemPrompt =
+    targetLang === 'th'
+      ? buildThaiTechSystemPrompt(texts.length, mode)
+      : [
+          `You are a senior technology news translator translating into ${targetLang}.`,
+          'Preserve technical terms, product names, programming languages, and brand names naturally without literal mistranslation.',
+          `Return ONLY a JSON object {"translations": [...]} with EXACTLY ${texts.length} strings in input order.`,
+        ].join('\n');
 
-  const systemPrompt = [
-    `You are an expert news translator translating foreign news into ${langName}.`,
-    styleHint,
-    'Keep brand names, product names (e.g., iPhone, Apple, OpenAI, AI, API), proper nouns, and numbers natural and accurate.',
-    `Return ONLY a valid JSON array of ${texts.length} translated strings in the EXACT same order as the input array.`,
-    'Do not include markdown code fences, explanations, or extra keys.',
-  ].join(' ');
+  const payload: Record<string, unknown> = {
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: JSON.stringify({ items: texts }) },
+    ],
+    temperature: 0.15,
+  };
+
+  if (useStructuredThinkingOff) {
+    payload.max_completion_tokens = mode === 'headlines' ? 1800 : 3400;
+    payload.chat_template_kwargs = { enable_thinking: false };
+    payload.response_format = {
+      type: 'json_schema',
+      json_schema: {
+        name: 'thai_translations',
+        schema: {
+          type: 'object',
+          properties: {
+            translations: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+          },
+          required: ['translations'],
+        },
+      },
+    };
+  } else {
+    payload.max_tokens = mode === 'headlines' ? 1800 : 3400;
+  }
 
   const rawResult = (await ai.run(
-    WORKERS_AI_TRANSLATE_MODEL as Parameters<Ai['run']>[0],
-    {
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: JSON.stringify(texts) },
-      ],
-      max_tokens: mode === 'headlines' ? 1400 : 2800,
-      temperature: 0.2,
-    } as Record<string, unknown>,
+    model as Parameters<Ai['run']>[0],
+    payload,
   )) as {
     response?: string;
     choices?: Array<{ message?: { content?: string } }>;
@@ -522,7 +1016,7 @@ async function translateWithWorkersAi(
       : rawResult?.choices?.[0]?.message?.content || '';
 
   if (!outputText) return null;
-  return extractJsonStringArray(outputText, texts.length);
+  return extractTranslatedStrings(outputText, texts.length);
 }
 
 async function translateChunkGoogleGtx(text: string, targetLang = 'th'): Promise<string> {
@@ -555,37 +1049,41 @@ async function translateChunkGoogleGtx(text: string, targetLang = 'th'): Promise
 
 async function translateTextsGoogleGtx(texts: string[], targetLang = 'th'): Promise<string[]> {
   const results = new Array<string>(texts.length).fill('');
-  const pending: Array<{ index: number; text: string }> = [];
+  const pending: Array<{ index: number; raw: string; protectedText: string; tokens: string[] }> =
+    [];
 
   for (let i = 0; i < texts.length; i++) {
     const raw = texts[i].trim();
     if (!raw) {
       results[i] = '';
+    } else if (targetLang === 'th') {
+      const { protectedText, tokens } = protectTechTerms(raw);
+      pending.push({ index: i, raw, protectedText, tokens });
     } else {
-      pending.push({ index: i, text: raw });
+      pending.push({ index: i, raw, protectedText: raw, tokens: [] });
     }
   }
 
   let cursor = 0;
   while (cursor < pending.length) {
-    const batch: Array<{ index: number; text: string }> = [];
+    const batch: typeof pending = [];
     let batchChars = 0;
     while (cursor < pending.length) {
       const next = pending[cursor];
-      if (batch.length > 0 && batchChars + next.text.length > 1400) break;
+      if (batch.length > 0 && batchChars + next.protectedText.length > 1400) break;
       batch.push(next);
-      batchChars += next.text.length + TRANSLATE_SEP.length;
+      batchChars += next.protectedText.length + TRANSLATE_SEP.length;
       cursor++;
       if (batch.length >= 12) break;
     }
 
-    const joined = batch.map((b) => b.text).join(TRANSLATE_SEP);
+    const joined = batch.map((b) => b.protectedText).join(TRANSLATE_SEP);
     try {
       const translatedJoined = await translateChunkGoogleGtx(joined, targetLang);
       const parts = translatedJoined.split(/\s*\[\[\[DUOFEED_SEP_9F2A\]\]\]\s*/);
       if (parts.length === batch.length) {
         for (let j = 0; j < batch.length; j++) {
-          results[batch[j].index] = parts[j].trim();
+          results[batch[j].index] = restoreTechTerms(parts[j].trim(), batch[j].tokens);
         }
         continue;
       }
@@ -595,9 +1093,10 @@ async function translateTextsGoogleGtx(texts: string[], targetLang = 'th'): Prom
 
     for (const item of batch) {
       try {
-        results[item.index] = (await translateChunkGoogleGtx(item.text, targetLang)).trim();
+        const translated = (await translateChunkGoogleGtx(item.protectedText, targetLang)).trim();
+        results[item.index] = restoreTechTerms(translated, item.tokens);
       } catch {
-        results[item.index] = item.text;
+        results[item.index] = item.raw;
       }
     }
   }
@@ -646,7 +1145,9 @@ export default {
         }
 
         const texts = rawTexts.map((t) => String(t ?? '').slice(0, 1800));
-        const hash = await sha256Hex(JSON.stringify({ texts, targetLang, mode }));
+        const hash = await sha256Hex(
+          JSON.stringify({ v: TRANSLATE_CACHE_VERSION, texts, targetLang, mode }),
+        );
         const cacheKeyUrl = new URL('/api/translate', url.origin);
         cacheKeyUrl.searchParams.set('h', hash);
         const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
@@ -658,18 +1159,42 @@ export default {
         }
 
         let translations: string[] | null = null;
-        let provider: 'workers-ai' | 'google-gtx' = 'workers-ai';
+        let provider: 'workers-ai' | 'workers-ai-sealion' | 'google-gtx' = 'workers-ai';
 
-        // 1. Primary: Cloudflare Workers AI (10,000 free Neurons/day, natural Thai news tone)
+        // 1. Primary: Cloudflare Workers AI Gemma 4 (thinking disabled + JSON schema + Thai tech prompt)
         if (env.AI) {
           try {
-            translations = await translateWithWorkersAi(env.AI, texts, targetLang, mode);
+            translations = await runWorkersAiModel(
+              env.AI,
+              WORKERS_AI_PRIMARY_MODEL,
+              texts,
+              targetLang,
+              mode,
+              true,
+            );
           } catch {
             translations = null;
           }
+
+          // 2. Secondary AI: SEA-LION v4 27B (Southeast Asian & Thai specialist on Cloudflare Workers AI)
+          if (!translations && targetLang === 'th') {
+            try {
+              translations = await runWorkersAiModel(
+                env.AI,
+                WORKERS_AI_THAI_FALLBACK_MODEL,
+                texts,
+                targetLang,
+                mode,
+                false,
+              );
+              if (translations) provider = 'workers-ai-sealion';
+            } catch {
+              translations = null;
+            }
+          }
         }
 
-        // 2. Automatic Fallback: free Google Translate public gtx endpoint
+        // 3. Automatic Fallback: Google Translate gtx protected by Tech Term Glossary
         if (!translations) {
           provider = 'google-gtx';
           translations = await translateTextsGoogleGtx(texts, targetLang);
