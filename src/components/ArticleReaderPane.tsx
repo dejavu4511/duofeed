@@ -21,6 +21,7 @@ import { estimateReadingMinutes, formatRelativeTimeThai } from '../core/feedClie
 import type { Article, ReaderSettings } from '../core/types';
 import type { ArticleTranslationController } from '../hooks/useArticleTranslation';
 import type { JarvisBriefingController } from '../hooks/useJarvisBriefing';
+import { useEdgeArticleNav } from '../hooks/useEdgeArticleNav';
 import { usePushBackGesture } from '../hooks/usePushBackGesture';
 import { safeRenderArticleHtml } from '../utils/sanitize';
 import { JarvisBriefingBar } from './JarvisBriefingBar';
@@ -33,6 +34,8 @@ interface ArticleReaderPaneProps {
   hasSideRail?: boolean;
   hasPrev: boolean;
   hasNext: boolean;
+  prevArticleTitle?: string | null;
+  nextArticleTitle?: string | null;
   settings: ReaderSettings;
   translation: ArticleTranslationController;
   jarvis: JarvisBriefingController;
@@ -52,6 +55,8 @@ export function ArticleReaderPane({
   hasSideRail = false,
   hasPrev,
   hasNext,
+  prevArticleTitle = null,
+  nextArticleTitle = null,
   settings,
   translation,
   jarvis,
@@ -73,6 +78,17 @@ export function ArticleReaderPane({
     enabled: isCompact && Boolean(article),
     onBack,
     reattachKey: `${article?.id ?? ''}:${isCompact}`,
+  });
+
+  const edgeNav = useEdgeArticleNav({
+    scrollRef,
+    // In compact outer-screen mode, pull-down at top is reserved for pull-to-return;
+    // in dual-pane/desktop right pane, both top (prev) and bottom (next) overscroll navigate articles!
+    enableTopPrev: !isCompact && hasPrev && Boolean(article),
+    enableBottomNext: hasNext && Boolean(article),
+    onPrev,
+    onNext,
+    articleKey: article?.id ?? null,
   });
 
   const activeHtml = translation.activeHtml;
@@ -125,6 +141,20 @@ export function ArticleReaderPane({
       }
     : undefined;
 
+  const articleElasticStyle =
+    edgeNav.edge !== 'idle'
+      ? {
+          ['--reader-font-size' as string]: `${settings.fontSize}px`,
+          transform: `translate3d(0, ${edgeNav.offsetY}px, 0)`,
+          transition: edgeNav.isDragging ? 'none' : 'transform 160ms ease-out',
+        }
+      : {
+          ['--reader-font-size' as string]: `${settings.fontSize}px`,
+          transition: 'transform 200ms ease-out',
+        };
+
+  const showLeftToolbarGroup = isCompact || !hasSideRail || translation.isForeign;
+
   return (
     <main
       ref={sheetRef}
@@ -154,6 +184,46 @@ export function ArticleReaderPane({
         <div className="swipe-edge-pill" data-ready={gesture.ready} aria-hidden="true">
           <ArrowLeft size={15} />
           {gesture.ready ? 'ปล่อยเพื่อย้อนกลับ' : 'ปัดขวาเพื่อย้อนกลับ'}
+        </div>
+      )}
+
+      {edgeNav.edge === 'top' && (
+        <div
+          className="edge-nav-pill"
+          data-edge="top"
+          data-ready={edgeNav.ready}
+          role="status"
+          aria-live="polite"
+        >
+          {edgeNav.ready ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <ChevronUp size={15} aria-hidden="true" />
+          )}
+          <span className="edge-nav-pill-label">
+            {edgeNav.ready ? 'ปล่อยเพื่อไปข่าวก่อนหน้า' : 'ข่าวก่อนหน้า'}
+            {prevArticleTitle ? ` · ${prevArticleTitle}` : ''}
+          </span>
+        </div>
+      )}
+
+      {edgeNav.edge === 'bottom' && (
+        <div
+          className="edge-nav-pill"
+          data-edge="bottom"
+          data-ready={edgeNav.ready}
+          role="status"
+          aria-live="polite"
+        >
+          {edgeNav.ready ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={15} aria-hidden="true" />
+          )}
+          <span className="edge-nav-pill-label">
+            {edgeNav.ready ? 'ปล่อยเพื่อไปข่าวถัดไป' : 'ข่าวถัดไป'}
+            {nextArticleTitle ? ` · ${nextArticleTitle}` : ''}
+          </span>
         </div>
       )}
 
@@ -260,82 +330,91 @@ export function ArticleReaderPane({
           </div>
         </header>
       ) : (
-        <header className="reader-toolbar">
-          <div className="reader-toolbar-group">
-            {isCompact && (
-              <button
-                type="button"
-                className="back-btn"
-                id="btn-reader-back"
-                onClick={onBack}
-              >
-                <ArrowLeft size={17} aria-hidden="true" />
-                รายการข่าว
-              </button>
-            )}
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="บทความก่อนหน้า (ปุ่ม K)"
-              title="บทความก่อนหน้า (K)"
-              disabled={!hasPrev}
-              onClick={onPrev}
-              style={{ opacity: hasPrev ? 1 : 0.35 }}
-            >
-              <ChevronUp size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="บทความถัดไป (ปุ่ม J)"
-              title="บทความถัดไป (J)"
-              disabled={!hasNext}
-              onClick={onNext}
-              style={{ opacity: hasNext ? 1 : 0.35 }}
-            >
-              <ChevronDown size={18} aria-hidden="true" />
-            </button>
+        <header
+          className="reader-toolbar"
+          data-single-group={!showLeftToolbarGroup ? 'true' : undefined}
+        >
+          {showLeftToolbarGroup && (
+            <div className="reader-toolbar-group">
+              {isCompact && (
+                <button
+                  type="button"
+                  className="back-btn"
+                  id="btn-reader-back"
+                  onClick={onBack}
+                >
+                  <ArrowLeft size={17} aria-hidden="true" />
+                  รายการข่าว
+                </button>
+              )}
+              {!hasSideRail && (
+                <>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="บทความก่อนหน้า (ปุ่ม K)"
+                    title="บทความก่อนหน้า (K)"
+                    disabled={!hasPrev}
+                    onClick={onPrev}
+                    style={{ opacity: hasPrev ? 1 : 0.35 }}
+                  >
+                    <ChevronUp size={18} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="บทความถัดไป (ปุ่ม J)"
+                    title="บทความถัดไป (J)"
+                    disabled={!hasNext}
+                    onClick={onNext}
+                    style={{ opacity: hasNext ? 1 : 0.35 }}
+                  >
+                    <ChevronDown size={18} aria-hidden="true" />
+                  </button>
+                </>
+              )}
 
-            {translation.isForeign && (
-              <div
-                className="translate-switcher"
-                role="group"
-                aria-label="แปลภาษาบทความนี้"
-              >
-                <button
-                  type="button"
-                  id="btn-translate-original"
-                  aria-pressed={translation.viewMode === 'original'}
-                  onClick={() => translation.selectViewMode('original')}
+              {translation.isForeign && (
+                <div
+                  className="translate-switcher"
+                  role="group"
+                  aria-label="แปลภาษาบทความนี้"
                 >
-                  ต้นฉบับ
-                </button>
-                <button
-                  type="button"
-                  id="btn-translate-thai"
-                  aria-pressed={translation.viewMode === 'thai'}
-                  disabled={translation.isTranslating}
-                  onClick={() => translation.selectViewMode('thai')}
-                >
-                  {translation.isTranslating && translation.viewMode === 'thai' ? (
-                    <Loader2 size={12} className="spin" aria-hidden="true" />
-                  ) : (
-                    <Languages size={12} aria-hidden="true" />
-                  )}
-                  ไทย
-                </button>
-                <button
-                  type="button"
-                  id="btn-translate-bilingual"
-                  aria-pressed={translation.viewMode === 'bilingual'}
-                  disabled={translation.isTranslating}
-                  onClick={() => translation.selectViewMode('bilingual')}
-                >
-                  2 ภาษา
-                </button>
-              </div>
-            )}
-          </div>
+                  <button
+                    type="button"
+                    id="btn-translate-original"
+                    aria-pressed={translation.viewMode === 'original'}
+                    onClick={() => translation.selectViewMode('original')}
+                  >
+                    ต้นฉบับ
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-translate-thai"
+                    aria-pressed={translation.viewMode === 'thai'}
+                    disabled={translation.isTranslating}
+                    onClick={() => translation.selectViewMode('thai')}
+                  >
+                    {translation.isTranslating && translation.viewMode === 'thai' ? (
+                      <Loader2 size={12} className="spin" aria-hidden="true" />
+                    ) : (
+                      <Languages size={12} aria-hidden="true" />
+                    )}
+                    ไทย
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-translate-bilingual"
+                    aria-pressed={translation.viewMode === 'bilingual'}
+                    disabled={translation.isTranslating}
+                    onClick={() => translation.selectViewMode('bilingual')}
+                  >
+                    2 ภาษา
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="reader-toolbar-group">
             <button
@@ -458,7 +537,7 @@ export function ArticleReaderPane({
         <article
           className="reader-article"
           data-font={settings.fontFamily}
-          style={{ ['--reader-font-size' as string]: `${settings.fontSize}px` }}
+          style={articleElasticStyle}
         >
           <div className="reader-source-row">
             <span className="reader-source-pill">
@@ -566,6 +645,20 @@ export function ArticleReaderPane({
               <ExternalLink size={15} aria-hidden="true" />
             </a>
           </footer>
+
+          {hasNext && (
+            <button
+              type="button"
+              className="reader-edge-next-hint"
+              onClick={onNext}
+              aria-label={nextArticleTitle ? `ไปข่าวถัดไป: ${nextArticleTitle}` : 'ไปข่าวถัดไป'}
+            >
+              <ChevronDown size={15} aria-hidden="true" />
+              <span className="reader-edge-next-hint-text">
+                เลื่อนต่อเพื่อไปข่าวถัดไป{nextArticleTitle ? ` · ${nextArticleTitle}` : ''}
+              </span>
+            </button>
+          )}
         </article>
       </div>
     </main>

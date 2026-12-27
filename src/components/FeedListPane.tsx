@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   Bookmark,
@@ -93,6 +93,15 @@ export function FeedListPane({
 
   const isCompact = duoEnv.mode === 'compact';
   const showSearchBox = !isCompact || searchOpen || searchQuery.trim().length > 0;
+
+  useEffect(() => {
+    if (isCompact || !selectedArticleId || !listScrollRef.current) return;
+    const cards = listScrollRef.current.querySelectorAll<HTMLElement>('.article-card[data-selected="true"]');
+    const activeCard = cards[0];
+    if (activeCard) {
+      activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [isCompact, selectedArticleId]);
 
   useScrollMarkRead({
     containerRef: listScrollRef,

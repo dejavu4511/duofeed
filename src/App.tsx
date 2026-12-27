@@ -824,8 +824,21 @@ export function App() {
                 isRead={activeArticle ? readIds.has(activeArticle.id) : false}
                 isSaved={activeArticle ? savedIds.has(activeArticle.id) : false}
                 isCompact={false}
+                hasSideRail={hasSideRail}
                 hasPrev={activeIndex > 0}
                 hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
+                prevArticleTitle={
+                  activeIndex > 0
+                    ? translatedHeadlines[filteredArticles[activeIndex - 1].id]?.title ||
+                      filteredArticles[activeIndex - 1].title
+                    : null
+                }
+                nextArticleTitle={
+                  activeIndex >= 0 && activeIndex < filteredArticles.length - 1
+                    ? translatedHeadlines[filteredArticles[activeIndex + 1].id]?.title ||
+                      filteredArticles[activeIndex + 1].title
+                    : null
+                }
                 settings={readerSettings}
                 translation={activeArticleTranslation}
                 jarvis={jarvisBriefing}
@@ -860,6 +873,18 @@ export function App() {
                   hasSideRail={hasSideRail}
                   hasPrev={activeIndex > 0}
                   hasNext={activeIndex >= 0 && activeIndex < filteredArticles.length - 1}
+                  prevArticleTitle={
+                    activeIndex > 0
+                      ? translatedHeadlines[filteredArticles[activeIndex - 1].id]?.title ||
+                        filteredArticles[activeIndex - 1].title
+                      : null
+                  }
+                  nextArticleTitle={
+                    activeIndex >= 0 && activeIndex < filteredArticles.length - 1
+                      ? translatedHeadlines[filteredArticles[activeIndex + 1].id]?.title ||
+                        filteredArticles[activeIndex + 1].title
+                      : null
+                  }
                   settings={readerSettings}
                   translation={activeArticleTranslation}
                   jarvis={jarvisBriefing}
@@ -898,6 +923,7 @@ export function App() {
           autoMarkReadOnScroll={readerSettings.autoMarkReadOnScroll}
           isLoading={isLoading}
           isReaderOpen={isCompactReaderOpen}
+          showInlineArticleNav={showInlineReader && !isNewspaperLayout && Boolean(activeArticle)}
           hasPrev={railArticleIndex > 0}
           hasNext={railArticleIndex >= 0 && railArticleIndex < filteredArticles.length - 1}
           isCurrentSaved={railArticle ? savedIds.has(railArticle.id) : false}

@@ -34,6 +34,8 @@ interface DuoSideRailProps {
   isLoading: boolean;
   /** True when a pushed article sheet is open in compact mode */
   isReaderOpen: boolean;
+  /** True when inline dual-pane reader is visible alongside the list */
+  showInlineArticleNav?: boolean;
   hasPrev: boolean;
   hasNext: boolean;
   isCurrentSaved: boolean;
@@ -77,6 +79,7 @@ export function DuoSideRail({
   autoMarkReadOnScroll,
   isLoading,
   isReaderOpen,
+  showInlineArticleNav = false,
   hasPrev,
   hasNext,
   isCurrentSaved,
@@ -118,6 +121,7 @@ export function DuoSideRail({
       id="duo-side-rail"
       data-edge={edge}
       data-context={isReaderOpen ? 'reader' : 'list'}
+      data-inline-nav={!isReaderOpen && showInlineArticleNav ? 'true' : undefined}
       aria-label="แถบเครื่องมือด้านข้าง iPhone Duo"
       style={{
         width: `${widthPx}px`,
@@ -173,6 +177,7 @@ export function DuoSideRail({
             <button
               type="button"
               className="duo-rail-btn"
+              id="rail-btn-prev-article"
               aria-label="บทความก่อนหน้า"
               disabled={!hasPrev}
               onClick={onPrevArticle}
@@ -183,6 +188,7 @@ export function DuoSideRail({
             <button
               type="button"
               className="duo-rail-btn"
+              id="rail-btn-next-article"
               aria-label="บทความถัดไป"
               disabled={!hasNext}
               onClick={onNextArticle}
@@ -316,6 +322,38 @@ export function DuoSideRail({
               </button>
             )}
           </div>
+
+          {showInlineArticleNav && (
+            <div className="duo-rail-group duo-rail-nav-group" role="group" aria-label="เปลี่ยนข่าวก่อนหน้าและถัดไป">
+              <div className="duo-rail-nav-pill">
+                <button
+                  type="button"
+                  className="duo-rail-nav-btn"
+                  id="rail-btn-prev-article"
+                  aria-label="ข่าวก่อนหน้า (ปุ่ม K)"
+                  title="ข่าวก่อนหน้า (K)"
+                  disabled={!hasPrev}
+                  onClick={onPrevArticle}
+                >
+                  <ChevronUp size={20} aria-hidden="true" />
+                  <span className="duo-rail-label">ก่อนหน้า</span>
+                </button>
+                <span className="duo-rail-nav-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="duo-rail-nav-btn"
+                  id="rail-btn-next-article"
+                  aria-label="ข่าวถัดไป (ปุ่ม J)"
+                  title="ข่าวถัดไป (J)"
+                  disabled={!hasNext}
+                  onClick={onNextArticle}
+                >
+                  <ChevronDown size={20} aria-hidden="true" />
+                  <span className="duo-rail-label">ถัดไป</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="duo-rail-group">
             {layoutMode === 'newspaper' ? (
